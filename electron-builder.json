@@ -1,0 +1,38 @@
+{
+  "appId": "com.asif.whisperingmeadows",
+  "productName": "Whispering Meadows",
+  "copyright": "Copyright © Asif",
+  "directories": {
+    "output": "dist-pc",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "asar": true,
+  "win": {
+    "icon": "build/icon.png",
+    "artifactName": "Whispering-Meadows-v${version}-PC-${arch}.${ext}",
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      },
+      {
+        "target": "zip",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "portable": {
+    "artifactName": "Whispering-Meadows-v${version}-PC-Portable.exe"
+  },
+  "linux": {
+    "icon": "build/icon.png",
+    "category": "Game",
+    "target": ["AppImage", "tar.gz"],
+    "artifactName": "Whispering-Meadows-v${version}-Linux-${arch}.${ext}"
+  }
+}

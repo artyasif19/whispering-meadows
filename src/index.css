@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Cozy Grove-inspired warm storybook paper + mint/coral/taupe palette */
+  --color-cream: #fcf7eb;
+  --color-parchment: #f4ecda;
+  --color-taupe: #c9b796;
+  --color-taupe-deep: #9c8a6d;
+  --color-coral: #e58d7e;
+  --color-coral-deep: #cc6d5e;
+  --color-mint: #67bfa4;
+  --color-mint-deep: #4fa389;
+  --color-sage-lime: #8fd175;
+  --color-sage-deep: #6bb052;
+  --color-ink: #342720;
+  --color-ink-soft: #635147;
+  --color-plum-track: #5d4a58;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  background-color: #f4ecda;
+  color: #342720;
+  touch-action: manipulation;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Warm cream storybook panel with soft organic ink outline */
+.storybook-panel {
+  background: linear-gradient(180deg, #fffcf3 0%, #f7efdc 100%);
+  border: 2px solid #8a755e;
+  box-shadow:
+    0 6px 0 rgba(74, 57, 46, 0.14),
+    0 14px 32px rgba(48, 36, 30, 0.24),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Translucent warm cream dock & pill HUD matching Cozy Grove references */
+.storybook-hud {
+  background: rgba(252, 246, 232, 0.93);
+  border: 2px solid rgba(118, 98, 78, 0.65);
+  box-shadow:
+    0 3px 0 rgba(74, 57, 46, 0.12),
+    0 8px 18px rgba(48, 36, 30, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.cg-header-tan {
+  background: linear-gradient(180deg, #d1c0a0 0%, #c2af8d 100%);
+  color: #fffdf7;
+}
+
+.cg-header-coral {
+  background: linear-gradient(180deg, #eb9889 0%, #df8374 100%);
+  color: #fffdf7;
+}
+
+.cg-dock-mint {
+  background: linear-gradient(180deg, #74c9af 0%, #5cb398 100%);
+  border: 2px solid #3f846e;
+  color: #fffdf7;
+  box-shadow:
+    0 2px 0 rgba(48, 96, 80, 0.35),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+}
+
+.cg-slot {
+  background: #f5ebd4;
+  border: 2px solid #e0d2b6;
+  border-radius: 14px;
+  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.cg-slot:hover {
+  border-color: #67bfa4;
+  background: #fffaf0;
+}
+
+.cg-slot-selected {
+  background: #e8f6f0;
+  border: 2.5px solid #5cb398;
+  box-shadow: 0 2px 8px rgba(92, 179, 152, 0.25);
+}
+
+/* Soft rounded cream secondary button */
+.storybook-btn {
+  background: linear-gradient(180deg, #fffdf7 0%, #f1e4c9 100%);
+  border: 2px solid #8a735c;
+  color: #342720;
+  box-shadow:
+    0 3px 0 rgba(105, 84, 64, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+.storybook-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, #ffffff 0%, #f7ebd2 100%);
+  box-shadow:
+    0 4px 0 rgba(105, 84, 64, 0.5),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+}
+
+.storybook-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 rgba(105, 84, 64, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Signature mint-teal primary action button (matching Cozy Grove Craft / Credits / Options buttons) */
+.storybook-btn-primary {
+  background: linear-gradient(180deg, #74cbb0 0%, #57b095 100%);
+  border: 2px solid #3f846f;
+  color: #fffdf7;
+  box-shadow:
+    0 3px 0 #3f846f,
+    inset 0 2px 0 rgba(255, 255, 255, 0.38);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
+}
+
+.storybook-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow:
+    0 4px 0 #3f846f,
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.storybook-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #3f846f,
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Secondary bright sage-lime pill button (like Return to Main Menu / Pin Recipe) */
+.cg-btn-sage {
+  background: linear-gradient(180deg, #a2dc88 0%, #86c76b 100%);
+  border: 2px solid #588f42;
+  color: #fffdf7;
+  box-shadow:
+    0 3px 0 #588f42,
+    inset 0 2px 0 rgba(255, 255, 255, 0.38);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
+}
+
+.cg-btn-sage:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+/* Cozy Grove coral accent pill/close badge */
+.cg-btn-coral {
+  background: linear-gradient(180deg, #ef9687 0%, #db7a6b 100%);
+  border: 2px solid #b35547;
+  color: #fffdf7;
+  box-shadow:
+    0 2px 0 rgba(145, 65, 52, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Plum-slate slider track with round mint thumb matching Cozy Grove Options modal */
+input[type="range"].cg-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  border-radius: 999px;
+  background: #5e4b59;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].cg-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #6cc4a9;
+  border: 3px solid #3c7d69;
+  box-shadow: 0 2px 4px rgba(48, 36, 30, 0.28);
+  cursor: pointer;
+}
+
+input[type="range"].cg-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #6cc4a9;
+  border: 3px solid #3c7d69;
+  box-shadow: 0 2px 4px rgba(48, 36, 30, 0.28);
+  cursor: pointer;
+}
+
+.storybook-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.storybook-scroll::-webkit-scrollbar-track {
+  background: rgba(156, 138, 109, 0.16);
+  border-radius: 999px;
+}
+
+.storybook-scroll::-webkit-scrollbar-thumb {
+  background: rgba(176, 156, 120, 0.65);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes gentleFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes swayGentle {
+  0%, 100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.6s ease-in-out infinite;
+}
+
+.animate-gentle-in {
+  animation: gentleFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-sway-gentle {
+  animation: swayGentle 5.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-sway-gentle {
+    animation: none;
+  }
+}
+
+.safe-hud-pad {
+  padding-top: max(0.55rem, env(safe-area-inset-top));
+  padding-right: max(0.55rem, env(safe-area-inset-right));
+  padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
+  padding-left: max(0.55rem, env(safe-area-inset-left));
+}

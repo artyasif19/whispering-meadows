@@ -1,0 +1,62 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <group
+        android:scaleX="0.62"
+        android:scaleY="0.62"
+        android:pivotX="60"
+        android:pivotY="60">
+        <!-- Cream emblem disc with warm meadow ring -->
+        <path
+            android:fillColor="#FBF3DF"
+            android:strokeColor="#3B2D26"
+            android:strokeWidth="4"
+            android:pathData="M60,6 A54,54 0 1,1 59.99,6 Z" />
+        <path
+            android:fillColor="#DCE7CC"
+            android:strokeColor="#85A68E"
+            android:strokeWidth="2"
+            android:pathData="M60,14 A46,46 0 1,1 59.99,14 Z" />
+        <!-- Rolling sunlit meadow hill -->
+        <path
+            android:fillColor="#A2BC86"
+            android:strokeColor="#3B2D26"
+            android:strokeWidth="2.4"
+            android:pathData="M18,76 Q44,52 72,68 Q94,56 104,74 L104,94 A46,46 0 0,1 18,92 Z" />
+        <!-- Warm morning sun -->
+        <path
+            android:fillColor="#F5CC64"
+            android:strokeColor="#3B2D26"
+            android:strokeWidth="2"
+            android:pathData="M88,25 A9,9 0 1,1 87.99,25 Z" />
+        <!-- Crooked storybook cottage -->
+        <path
+            android:fillColor="#FFF7E6"
+            android:strokeColor="#3B2D26"
+            android:strokeWidth="2.5"
+            android:pathData="M40,54 L78,54 L78,82 L40,82 Z" />
+        <path
+            android:fillColor="#E58D7E"
+            android:strokeColor="#3B2D26"
+            android:strokeWidth="2.5"
+            android:strokeLineJoin="round"
+            android:pathData="M33,57 L48,36 L74,39 L86,56 Z" />
+        <path
+            android:fillColor="#9C6B48"
+            android:strokeColor="#3B2D26"
+            android:strokeWidth="2"
+            android:pathData="M54,66 L65,66 L65,82 L54,82 Z" />
+        <path
+            android:fillColor="#FFE18C"
+            android:strokeColor="#3B2D26"
+            android:strokeWidth="1.8"
+            android:pathData="M44,60 L51,60 L51,67 L44,67 Z" />
+        <path
+            android:fillColor="#FFE18C"
+            android:strokeColor="#3B2D26"
+            android:strokeWidth="1.8"
+            android:pathData="M67,60 L74,60 L74,67 L67,67 Z" />
+    </group>
+</vector>
