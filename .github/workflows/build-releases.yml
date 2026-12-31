@@ -42,20 +42,17 @@ jobs:
       - name: Build offline web bundle & sync Capacitor
         run: npm run cap:sync
 
-      - name: Build Debug & Release APKs
+      - name: Build Android APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease
+          ./gradlew assembleDebug
 
       - name: Prepare APK outputs
         run: |
           VERSION=$(node -p "require('./package.json').version")
           mkdir -p apk-out
-          cp android/app/build/outputs/apk/debug/app-debug.apk "apk-out/whispering-meadows-v${VERSION}-debug.apk"
-          if [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release-unsigned.apk "apk-out/whispering-meadows-v${VERSION}-release-unsigned.apk"
-          fi
+          cp android/app/build/outputs/apk/debug/app-debug.apk "apk-out/Whispering-Meadows-v${VERSION}-Android.apk"
 
       - name: Upload Android APK Artifacts
         uses: actions/upload-artifact@v4
