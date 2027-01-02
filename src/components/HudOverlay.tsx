@@ -125,7 +125,10 @@ function getInteractLabel(promptText: string | null): { label: string; kind: 'ta
   const lower = promptText.toLowerCase();
   if (lower.startsWith('talk')) return { label: 'Talk', kind: 'talk' };
   if (lower.startsWith('gather') || lower.startsWith('harvest')) return { label: 'Pick', kind: 'gather' };
-  if (lower.includes('enter') || lower.includes('exit') || lower.includes('farmhouse')) return { label: 'Door', kind: 'hand' };
+  if (lower.includes('enter') || lower.includes('exit') || lower.includes('farmhouse') || lower.includes('cottage')) return { label: 'Door', kind: 'hand' };
+  if (lower.includes('kitchen') || lower.includes('cook') || lower.includes('stove')) return { label: 'Cook', kind: 'hand' };
+  if (lower.includes('chest') || lower.includes('storage')) return { label: 'Chest', kind: 'hand' };
+  if (lower.includes('shop') || lower.includes('counter') || lower.includes('bakery') || lower.includes('blacksmith') || lower.includes('carpentry')) return { label: 'Shop', kind: 'hand' };
   if (lower.includes('wardrobe')) return { label: 'Dress', kind: 'hand' };
   if (lower.includes('sleep')) return { label: 'Sleep', kind: 'hand' };
   if (lower.includes('grinder')) return { label: 'Grind', kind: 'hand' };
@@ -967,6 +970,42 @@ export function HudOverlay({
             </div>
 
             {miniToolBarNode}
+
+            {/* Stardew-Style Desktop Quick Hotbar (Tools 1-9 + Active Label) */}
+            <div className="pointer-events-auto hidden sm:flex storybook-hud items-center gap-1 rounded-2xl px-2 py-1.5">
+              {hud.hotbarTools.map((tool, idx) => {
+                const selected = idx === hud.selectedHotbarIndex;
+                return (
+                  <button
+                    key={tool}
+                    type="button"
+                    tabIndex={-1}
+                    title={`${tool === 'seeds' ? `${seedName} Seeds` : TOOL_LABELS[tool]} (${idx + 1}) · Left Click canvas to use`}
+                    aria-label={`Equip ${TOOL_LABELS[tool]}`}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      audioEngine.playSfx('ui');
+                      onSelectHotbar(idx);
+                    }}
+                    className={`relative flex h-10 w-10 cursor-pointer flex-col items-center justify-center rounded-xl transition-transform ${
+                      selected
+                        ? 'cg-slot-selected -translate-y-0.5 scale-105'
+                        : 'bg-[#fbf4e4]/80 hover:bg-[#fffaf0] border border-[#e0d2b6]/60'
+                    }`}
+                  >
+                    <ToolSvg tool={tool} className="h-5 w-5" />
+                    <span className="absolute left-1 top-0.5 font-mono-num text-[8px] font-bold text-[#635147]/80">
+                      {idx + 1}
+                    </span>
+                    {tool === 'seeds' && (
+                      <span className="absolute -bottom-1 -right-1 rounded-full bg-[#342720] px-1 font-mono-num text-[8px] font-bold text-[#fffaf0]">
+                        {hud.seedCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
             {/* Right Crisp Clock Badge */}
             <div className="pointer-events-auto flex items-end gap-2">

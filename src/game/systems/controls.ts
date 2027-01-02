@@ -14,7 +14,7 @@ export const DEFAULT_KEYBINDINGS: KeyBindings = {
   useTool: 'Space',
   interact: 'KeyE',
   pet: 'KeyF',
-  inventory: 'Tab',
+  inventory: 'KeyI',
   map: 'KeyM',
   quests: 'KeyJ',
   prevTool: 'KeyQ',

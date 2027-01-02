@@ -1,10 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { createWorldLayout, MAP_HEIGHT, MAP_WIDTH } from '../game/data/worldData';
-import { MiniMapEntityDot, Season } from '../game/types';
+import { LocationMode, MiniMapEntityDot, Season } from '../game/types';
 
 interface MiniMapProps {
   season: Season;
-  location: 'world' | 'house';
+  location: LocationMode;
   playerX: number;
   playerY: number;
   facing: string;
@@ -97,8 +97,17 @@ export function MiniMap({
     }
 
     // Player pulse beacon
-    const px = (location === 'house' ? 11.5 : playerX) * sx;
-    const py = (location === 'house' ? 14.0 : playerY) * sy;
+    const indoorBeacon: Record<Exclude<LocationMode, 'world'>, [number, number]> = {
+      farmhouse: [11.5, 14.0],
+      general_store: [41.6, 20.6],
+      bakery: [51.6, 20.6],
+      blacksmith: [55.4, 27.6],
+      carpenter: [55.5, 32.6],
+      mae_cottage: [41.8, 38.8],
+    };
+    const [bx, by] = location === 'world' ? [playerX, playerY] : indoorBeacon[location];
+    const px = bx * sx;
+    const py = by * sy;
     ctx.fillStyle = '#e55c4c';
     ctx.strokeStyle = '#fffaf0';
     ctx.lineWidth = 1.5;
@@ -127,7 +136,7 @@ export function MiniMap({
         className="block rounded-xl border border-[#8a755e]/50"
       />
       <span className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-[#342720]/75 px-2 py-0.5 text-[8px] font-bold tracking-wide text-[#fffaf0] whitespace-nowrap">
-        {location === 'house' ? 'Cottage · Map' : 'Valley Map'}
+        {location === 'world' ? 'Valley Map' : 'Indoors · Map'}
       </span>
     </button>
   );

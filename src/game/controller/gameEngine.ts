@@ -2,7 +2,11 @@ import Phaser from 'phaser';
 import { ITEM_BY_ID } from '../data/items';
 import { NPC_BY_ID, NPCS } from '../data/npcs';
 import { QUEST_BY_ID } from '../data/quests';
-import { ZONE_NAMES } from '../data/worldData';
+import {
+  createWorldLayout,
+  isFishableTile,
+  ZONE_NAMES,
+} from '../data/worldData';
 import { WorldScene } from '../scenes/WorldScene';
 import { audioEngine } from '../systems/audioEngine';
 import { normalizeWorldSettings } from '../systems/controls';
@@ -15,9 +19,11 @@ import {
   buyUpgrade,
   calculateShippingValue,
   chopTree,
+  cookRecipe,
   craftRecipe,
   createNewGameState,
   cutGrassNode,
+  depositToChest,
   eatFood,
   getDefaultAppearance,
   getItemCount,
@@ -25,6 +31,7 @@ import {
   grindRecipe,
   harvestBush,
   harvestPlot,
+  isFarmTileTillable,
   isNightHour,
   lightTorch,
   mineRock,
@@ -39,6 +46,7 @@ import {
   tillPlot,
   updateCharacterAppearance,
   waterPlot,
+  withdrawFromChest,
 } from '../systems/gameRules';
 import {
   hasSavedGame,
@@ -57,8 +65,10 @@ import {
   GameState,
   HudSnapshot,
   InteriorFurnitureKind,
+  LocationMode,
   PetSpecies,
   Season,
+  ShopType,
   ToastMessage,
   ZoneId,
 } from '../types';
@@ -70,7 +80,19 @@ export interface EngineListeners {
   onToast: (toast: ToastMessage) => void;
   onStateChange: (state: GameState) => void;
   onOpenMenu?: (menu: ActiveMenu) => void;
+  onOpenShop?: (shop: ShopType) => void;
 }
+
+const ENGINE_LAYOUT = createWorldLayout();
+
+const INTERIOR_NAMES: Record<Exclude<LocationMode, 'world'>, string> = {
+  farmhouse: 'Inside Farmhouse Cottage',
+  general_store: 'Clover General Store (Mira & Nora)',
+  bakery: 'Honeycrust Bakery (Mabel)',
+  carpenter: 'Theo’s Carpentry Workshop',
+  blacksmith: 'Ember Blacksmith (Bram)',
+  mae_cottage: 'Aunt Mae’s Ivy Cottage',
+};
 
 export class GameEngine {
   private game: Phaser.Game | null = null;
@@ -87,6 +109,7 @@ export class GameEngine {
   private titleSettingsDirty = false;
   private lastNightToast = false;
   private lastHudEmitMs = 0;
+  private returnOutdoorPos: { x: number; y: number } = { x: 11.5, y: 15.6 };
 
   constructor(listeners: EngineListeners) {
     this.listeners = listeners;
@@ -123,7 +146,10 @@ export class GameEngine {
       energy: this.state.player.energy,
       maxEnergy: this.state.player.maxEnergy,
       zone: this.state.player.zone,
-      zoneName: this.state.location === 'house' ? 'Inside Farmhouse Cottage' : ZONE_NAMES[this.state.player.zone],
+      zoneName:
+        this.state.location !== 'world'
+          ? INTERIOR_NAMES[this.state.location]
+          : ZONE_NAMES[this.state.player.zone],
       selectedHotbarIndex: this.state.selectedHotbarIndex,
       selectedSeedId: this.state.selectedSeedId,
       hotbarTools: this.state.hotbarTools,
@@ -175,7 +201,8 @@ export class GameEngine {
         }
       },
       onUseTool: (tx, ty) => this.handleUseTool(tx, ty),
-      onInteract: (tx, ty) => this.handleInteract(tx, ty),
+      onInteract: (tx, ty, ix, iy) => this.handleInteract(tx, ty, ix, iy),
+      onCanvasClick: (tx, ty, wtx, wty, isRight) => this.handleCanvasClick(tx, ty, wtx, wty, isRight),
       onPetInteract: () => this.handlePetInteract(),
       onExitHouse: () => this.exitHouse(),
       onPromptChange: (text, key) => {
@@ -371,26 +398,38 @@ export class GameEngine {
   }
 
   enterHouse() {
+    this.enterBuildingLocation('farmhouse', 11.5, 15.6);
+  }
+
+  enterBuildingLocation(loc: Exclude<LocationMode, 'world'>, returnX?: number, returnY?: number) {
     audioEngine.playSfx('door');
+    if (returnX !== undefined && returnY !== undefined) {
+      this.returnOutdoorPos = { x: returnX, y: returnY };
+    } else if (this.state.location === 'world') {
+      this.returnOutdoorPos = { x: this.state.player.x, y: Math.min(50, this.state.player.y + 0.5) };
+    }
     this.state = {
       ...this.state,
-      location: 'house',
+      location: loc,
       player: { ...this.state.player, houseX: 8.0, houseY: 10.2, facing: 'up' },
     };
     this.scene?.syncDynamicWorld(this.state, true);
-    this.toast('Stepped inside your cozy Farmhouse Cottage!', 'info');
+    this.toast(`Entered ${INTERIOR_NAMES[loc]}!`, 'info');
     this.emitAll();
   }
 
   exitHouse() {
     audioEngine.playSfx('door');
+    const rx = this.returnOutdoorPos.x;
+    const ry = this.returnOutdoorPos.y;
     this.state = {
       ...this.state,
       location: 'world',
-      player: { ...this.state.player, x: 11.5, y: 15.6, facing: 'down', zone: 'farm' },
+      player: { ...this.state.player, x: rx, y: ry, facing: 'down' },
     };
+    this.scene?.teleportTo(rx, ry, true);
     this.scene?.syncDynamicWorld(this.state, true);
-    this.toast('Stepped outside into Whispering Farm.', 'info');
+    this.toast('Stepped back outside.', 'info');
     this.emitAll();
   }
 
@@ -424,12 +463,67 @@ export class GameEngine {
   }
 
   triggerInteractFromTouch() {
-    const baseX = this.state.location === 'house' ? this.state.player.houseX : this.state.player.x;
-    const baseY = this.state.location === 'house' ? this.state.player.houseY : this.state.player.y;
+    const baseX = this.state.location !== 'world' ? this.state.player.houseX : this.state.player.x;
+    const baseY = this.state.location !== 'world' ? this.state.player.houseY : this.state.player.y;
     const f = this.state.player.facing;
     const dx = f === 'left' ? -1 : f === 'right' ? 1 : 0;
     const dy = f === 'up' ? -1 : f === 'down' ? 1 : 0;
-    this.handleInteract(Math.floor(baseX) + dx, Math.floor(baseY) + dy);
+    this.handleInteract(
+      Math.floor(baseX) + dx,
+      Math.floor(baseY) + dy,
+      this.state.location !== 'world' ? baseX : undefined,
+      this.state.location !== 'world' ? baseY : undefined,
+    );
+  }
+
+  handleCanvasClick(
+    tx: number,
+    ty: number,
+    worldTx: number,
+    worldTy: number,
+    isRightClick: boolean,
+  ) {
+    if (this.state.screen !== 'playing' || this.activeDialogue || this.activeFishing) return;
+    if (isRightClick) {
+      this.handleInteract(tx, ty);
+      return;
+    }
+
+    const activeTool = this.state.hotbarTools[this.state.selectedHotbarIndex];
+
+    // Check contextual click targets first (Building doors, NPCs, Ready crops, Bushes, Forage, Animals)
+    for (const b of ENGINE_LAYOUT.buildings) {
+      if (b.enterLocation && b.enterLocation !== 'world' && b.doorX && b.doorY) {
+        if (Math.hypot(b.doorX - worldTx, b.doorY - worldTy) < 1.35) {
+          this.enterBuildingLocation(b.enterLocation, b.doorX, b.doorY + 0.9);
+          return;
+        }
+      }
+    }
+    for (const npc of NPCS) {
+      const pos = this.scene?.getNpcTilePosition(npc.id);
+      const nx = pos ? pos.x : npc.schedule[0].x;
+      const ny = pos ? pos.y : npc.schedule[0].y;
+      if (Math.hypot(nx - worldTx, ny - worldTy) < 1.15) {
+        this.talkToNpc(npc.id);
+        return;
+      }
+    }
+    const clickedPlot = this.state.plots[`${tx},${ty}`];
+    if (clickedPlot?.ready) {
+      const res = harvestPlot(this.state, tx, ty);
+      this.state = res.state;
+      audioEngine.playSfx('harvest');
+      this.scene?.triggerBurst(tx, ty, '#f7d560', 14);
+      this.toast(res.message, 'reward');
+      this.emitAll();
+      return;
+    }
+    if (activeTool === 'fishing_rod' && isFishableTile(ENGINE_LAYOUT.tiles[ty]?.[tx])) {
+      this.startFishing();
+      return;
+    }
+    this.handleUseTool(tx, ty);
   }
 
   selectHotbar(index: number) {
@@ -458,8 +552,8 @@ export class GameEngine {
   handleUseTool(tx: number, ty: number) {
     if (this.state.screen !== 'playing' || this.activeDialogue || this.activeFishing) return;
     audioEngine.unlock();
-    if (this.state.location === 'house') {
-      this.toast('Press E near the Bed, Wardrobe, Radio, or Exit Doormat!', 'info');
+    if (this.state.location !== 'world') {
+      this.handleInteract(tx, ty, this.state.player.houseX, this.state.player.houseY);
       return;
     }
 
@@ -468,34 +562,46 @@ export class GameEngine {
 
     const px = this.state.player.x;
     const py = this.state.player.y;
+    const footTx = Math.floor(px);
+    const footTy = Math.floor(py);
+
+    // If keyboard facing target isn't a farm tile, allow targeting tile right under player's boots
+    const pickFarmCoord = (): [number, number] => {
+      if (this.state.plots[`${tx},${ty}`] || isFarmTileTillable(this.state, tx, ty)) return [tx, ty];
+      if (this.state.plots[`${footTx},${footTy}`] || isFarmTileTillable(this.state, footTx, footTy)) return [footTx, footTy];
+      return [tx, ty];
+    };
 
     switch (tool) {
       case 'hoe': {
-        const res = tillPlot(this.state, tx, ty);
+        const [fx, fy] = pickFarmCoord();
+        const res = tillPlot(this.state, fx, fy);
         this.state = res.state;
         if (res.ok) {
           audioEngine.playSfx('hoe');
-          this.scene?.triggerBurst(tx, ty, '#9b6e49', 8);
+          this.scene?.triggerBurst(fx, fy, '#9b6e49', 8);
         }
         this.toast(res.message, res.ok ? 'success' : 'info');
         break;
       }
       case 'watering_can': {
-        const res = waterPlot(this.state, tx, ty);
+        const [fx, fy] = pickFarmCoord();
+        const res = waterPlot(this.state, fx, fy);
         this.state = res.state;
         if (res.ok) {
           audioEngine.playSfx('water');
-          this.scene?.triggerBurst(tx, ty, '#77c2b0', 12);
+          this.scene?.triggerBurst(fx, fy, '#77c2b0', 12);
         }
         this.toast(res.message, res.ok ? 'success' : 'info');
         break;
       }
       case 'seeds': {
-        const res = plantSeed(this.state, tx, ty, this.state.selectedSeedId);
+        const [fx, fy] = pickFarmCoord();
+        const res = plantSeed(this.state, fx, fy, this.state.selectedSeedId);
         this.state = res.state;
         if (res.ok) {
           audioEngine.playSfx('plant');
-          this.scene?.triggerBurst(tx, ty, '#9eb87e', 10);
+          this.scene?.triggerBurst(fx, fy, '#9eb87e', 10);
         }
         this.toast(res.message, res.ok ? 'success' : 'warning');
         break;
@@ -602,48 +708,92 @@ export class GameEngine {
     this.emitAll();
   }
 
-  handleInteract(tx: number, ty: number) {
+  handleInteract(tx: number, ty: number, indoorClickX?: number, indoorClickY?: number) {
     if (this.state.screen !== 'playing' || this.activeDialogue || this.activeFishing) return;
     audioEngine.unlock();
 
-    // Indoor Cottage Interactions
-    if (this.state.location === 'house') {
-      const hx = this.state.player.houseX;
-      const hy = this.state.player.houseY;
-      if (hx >= 6.4 && hx <= 9.6 && hy >= 9.9) {
+    // Indoor Cottage / Village Shop Interactions
+    if (this.state.location !== 'world') {
+      const hx = indoorClickX ?? this.state.player.houseX;
+      const hy = indoorClickY ?? this.state.player.houseY;
+      if (hx >= 6.3 && hx <= 9.7 && hy >= 9.9) {
         this.exitHouse();
         return;
       }
-      for (const it of this.state.upgrades.houseItems) {
-        if (Math.hypot(it.x - hx, it.y - hy) < 2.0) {
-          if (it.kind === 'bed') {
-            this.sleepToNextDay();
-            return;
-          }
-          if (it.kind === 'wardrobe') {
-            audioEngine.playSfx('open');
-            this.listeners.onOpenMenu?.('wardrobe');
-            return;
-          }
-          if (it.kind === 'retro_radio') {
-            audioEngine.playSfx('catch');
-            this.toast('The 1965 Walnut Radio plays a cozy acoustic ballad!', 'reward');
-            return;
+
+      if (this.state.location === 'farmhouse') {
+        if (Math.hypot(5.3 - hx, 2.7 - hy) < 1.95) {
+          audioEngine.playSfx('open');
+          this.listeners.onOpenMenu?.('kitchen');
+          return;
+        }
+        if (Math.hypot(13.4 - hx, 5.2 - hy) < 1.9) {
+          audioEngine.playSfx('open');
+          this.listeners.onOpenMenu?.('chest');
+          return;
+        }
+        for (const it of this.state.upgrades.houseItems) {
+          if (Math.hypot(it.x - hx, it.y - hy) < 2.0) {
+            if (it.kind === 'bed') {
+              this.sleepToNextDay(true);
+              return;
+            }
+            if (it.kind === 'wardrobe') {
+              audioEngine.playSfx('open');
+              this.listeners.onOpenMenu?.('wardrobe');
+              return;
+            }
+            if (it.kind === 'retro_radio') {
+              audioEngine.playSfx('catch');
+              this.toast('The 1965 Walnut Radio plays a cozy acoustic ballad!', 'reward');
+              return;
+            }
           }
         }
+        audioEngine.playSfx('open');
+        this.listeners.onOpenMenu?.('house');
+        return;
       }
-      audioEngine.playSfx('open');
-      this.listeners.onOpenMenu?.('house');
+
+      // Inside Village Store / Bakery / Carpenter / Blacksmith / Aunt Mae Cottage
+      if (this.state.location === 'general_store') {
+        audioEngine.playSfx('open');
+        this.listeners.onOpenShop?.('general');
+        return;
+      }
+      if (this.state.location === 'bakery') {
+        audioEngine.playSfx('open');
+        this.listeners.onOpenShop?.('bakery');
+        return;
+      }
+      if (this.state.location === 'carpenter') {
+        audioEngine.playSfx('open');
+        this.listeners.onOpenShop?.('carpenter');
+        return;
+      }
+      if (this.state.location === 'blacksmith') {
+        audioEngine.playSfx('open');
+        this.listeners.onOpenShop?.('blacksmith');
+        return;
+      }
+      if (this.state.location === 'mae_cottage') {
+        this.talkToNpc('mae');
+        return;
+      }
       return;
     }
 
     const px = this.state.player.x;
     const py = this.state.player.y;
 
-    // 1. Enter Farmhouse Door
-    if (Math.hypot(11.5 - px, 14.6 - py) < 2.1) {
-      this.enterHouse();
-      return;
+    // 1. Enter ANY Building Door (Farmhouse, General Store, Bakery, Blacksmith, Carpenter, Mae's Cottage!)
+    for (const b of ENGINE_LAYOUT.buildings) {
+      if (b.enterLocation && b.enterLocation !== 'world' && b.doorX && b.doorY) {
+        if (Math.hypot(b.doorX - px, b.doorY - py) < 2.25) {
+          this.enterBuildingLocation(b.enterLocation, b.doorX, b.doorY + 0.9);
+          return;
+        }
+      }
     }
 
     // 2. NPC Dialogue (uses live scene coordinates)
@@ -750,7 +900,7 @@ export class GameEngine {
     }
     if (Math.hypot(6.1 - px, 14.1 - py) < 2.2) {
       audioEngine.playSfx('open');
-      this.listeners.onOpenMenu?.('inventory');
+      this.listeners.onOpenMenu?.('chest');
       return;
     }
     if (Math.hypot(13.9 - px, 26.6 - py) < 2.2) {
@@ -1094,9 +1244,33 @@ export class GameEngine {
     this.emitAll();
   }
 
-  sleepToNextDay() {
+  depositChestItem(itemId: string, quantity = 1) {
+    const res = depositToChest(this.state, itemId, quantity);
+    this.state = res.state;
+    if (res.ok) audioEngine.playSfx('ui');
+    this.toast(res.message, res.ok ? 'success' : 'warning');
+    this.emitAll();
+  }
+
+  withdrawChestItem(itemId: string, quantity = 1) {
+    const res = withdrawFromChest(this.state, itemId, quantity);
+    this.state = res.state;
+    if (res.ok) audioEngine.playSfx('ui');
+    this.toast(res.message, res.ok ? 'success' : 'warning');
+    this.emitAll();
+  }
+
+  cookDish(recipeId: string) {
+    const res = cookRecipe(this.state, recipeId);
+    this.state = res.state;
+    if (res.ok) audioEngine.playSfx('catch');
+    this.toast(res.message, res.ok ? 'reward' : 'warning');
+    this.emitAll();
+  }
+
+  sleepToNextDay(wakeInFarmhouse = false) {
     audioEngine.playSfx('sleep');
-    const res = advanceToNextDay(this.state);
+    const res = advanceToNextDay(this.state, wakeInFarmhouse);
     this.state = res.state;
     this.lastNightToast = false;
     this.scene?.teleportTo(this.state.player.x, this.state.player.y, true);

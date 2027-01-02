@@ -1,7 +1,12 @@
 import { CROP_BY_ID, FISH, ITEM_BY_ID } from '../data/items';
 import { NPCS } from '../data/npcs';
 import { QUEST_BY_ID, QUESTS } from '../data/quests';
-import { CRAFTING_RECIPES, GRINDER_RECIPES, UPGRADE_DEFS } from '../data/upgrades';
+import {
+  COOKING_RECIPES,
+  CRAFTING_RECIPES,
+  GRINDER_RECIPES,
+  UPGRADE_DEFS,
+} from '../data/upgrades';
 import {
   ANIMAL_SHOP_CATALOG,
   createDailyForageNodes,
@@ -13,6 +18,7 @@ import {
   createInitialRocks,
   createInitialTorches,
   createInitialTrees,
+  createWorldLayout,
 } from '../data/worldData';
 import {
   AnimalEntity,
@@ -23,6 +29,7 @@ import {
   HouseFurnitureItem,
   InteriorFurnitureKind,
   InventorySlot,
+  LocationMode,
   PetSpecies,
   Season,
   TimePeriod,
@@ -30,6 +37,17 @@ import {
   ZoneId,
 } from '../types';
 import { createDefaultSettings, normalizeWorldSettings } from './controls';
+
+const VALID_LOCATIONS: LocationMode[] = [
+  'world',
+  'farmhouse',
+  'general_store',
+  'bakery',
+  'carpenter',
+  'blacksmith',
+  'mae_cottage',
+];
+const WORLD_LAYOUT_CACHE = createWorldLayout();
 
 export const SAVE_VERSION = 2;
 export const DAYS_PER_SEASON = 10;
@@ -169,6 +187,13 @@ export function createNewGameState(
       { itemId: 'iron_ore', quantity: 3 },
       { itemId: 'quartz', quantity: 2 },
       { itemId: 'fiber', quantity: 6 },
+    ],
+    storageChest: [
+      { itemId: 'wood', quantity: 10 },
+      { itemId: 'stone', quantity: 10 },
+      { itemId: 'milk', quantity: 2 },
+      { itemId: 'egg', quantity: 2 },
+      { itemId: 'carrot', quantity: 2 },
     ],
     shippingBox: [],
     plots: createInitialPlots(),
@@ -328,15 +353,42 @@ export function eatFood(
   };
 }
 
+export function isFarmTileTillable(state: GameState, tx: number, ty: number): boolean {
+  if (state.plots[`${tx},${ty}`]) return true;
+  if (tx < 3 || tx > 29 || ty < 13 || ty > 28) return false;
+  const tile = WORLD_LAYOUT_CACHE.tiles[ty]?.[tx];
+  if (tile !== 'grass' && tile !== 'grass_flower' && tile !== 'dirt') return false;
+  for (const b of WORLD_LAYOUT_CACHE.buildings) {
+    if (tx >= b.tileX - 0.2 && tx < b.tileX + b.tileW + 0.2 && ty >= b.tileY - 0.2 && ty < b.tileY + b.tileH + 0.5) {
+      return false;
+    }
+  }
+  if (state.trees.some((t) => Math.hypot(t.x - (tx + 0.5), t.y - (ty + 0.5)) < 1.0)) return false;
+  if (state.rocks.some((r) => !r.broken && Math.hypot(r.x - (tx + 0.5), r.y - (ty + 0.5)) < 0.9)) return false;
+  return true;
+}
+
 export function tillPlot(
   state: GameState,
   tx: number,
   ty: number,
 ): { state: GameState; ok: boolean; message: string } {
   const key = `${tx},${ty}`;
-  const existing = state.plots[key];
+  let existing = state.plots[key];
   if (!existing) {
-    return { state, ok: false, message: 'This spot cannot be tilled. Try the garden beds!' };
+    if (!isFarmTileTillable(state, tx, ty)) {
+      return { state, ok: false, message: 'Cannot till here — step onto open meadow grass on your Farmstead!' };
+    }
+    existing = {
+      x: tx,
+      y: ty,
+      tilled: false,
+      watered: false,
+      soilQuality: state.upgrades.soilLevel,
+      cropId: null,
+      growthDays: 0,
+      ready: false,
+    };
   }
   if (existing.hasStone) {
     return { state, ok: false, message: 'Clear the stone with your Pickaxe first.' };
@@ -740,6 +792,70 @@ export function grindRecipe(
   };
 }
 
+export function depositToChest(
+  state: GameState,
+  itemId: string,
+  quantity = 1,
+): { state: GameState; ok: boolean; message: string } {
+  const owned = getItemCount(state.inventory, itemId);
+  const amt = Math.min(owned, quantity);
+  if (amt <= 0) return { state, ok: false, message: 'None left in backpack.' };
+  const name = ITEM_BY_ID[itemId]?.name ?? itemId;
+  return {
+    state: {
+      ...state,
+      inventory: removeItem(state.inventory, itemId, amt),
+      storageChest: addItem(state.storageChest, itemId, amt),
+    },
+    ok: true,
+    message: `Stored ${amt}× ${name} in Farmhouse Chest.`,
+  };
+}
+
+export function withdrawFromChest(
+  state: GameState,
+  itemId: string,
+  quantity = 1,
+): { state: GameState; ok: boolean; message: string } {
+  const stored = getItemCount(state.storageChest, itemId);
+  const amt = Math.min(stored, quantity);
+  if (amt <= 0) return { state, ok: false, message: 'None in chest.' };
+  const name = ITEM_BY_ID[itemId]?.name ?? itemId;
+  return {
+    state: {
+      ...state,
+      storageChest: removeItem(state.storageChest, itemId, amt),
+      inventory: addItem(state.inventory, itemId, amt),
+    },
+    ok: true,
+    message: `Took ${amt}× ${name} from Storage Chest.`,
+  };
+}
+
+export function cookRecipe(
+  state: GameState,
+  recipeId: string,
+): { state: GameState; ok: boolean; message: string } {
+  const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) return { state, ok: false, message: 'Recipe not found.' };
+  for (const ing of recipe.ingredients) {
+    if (getItemCount(state.inventory, ing.itemId) < ing.quantity) {
+      const n = ITEM_BY_ID[ing.itemId]?.name ?? ing.itemId;
+      return { state, ok: false, message: `Need ${ing.quantity}× ${n} to cook ${recipe.name}.` };
+    }
+  }
+  let inventory = state.inventory;
+  for (const ing of recipe.ingredients) {
+    inventory = removeItem(inventory, ing.itemId, ing.quantity);
+  }
+  inventory = addItem(inventory, recipe.itemId, 1);
+  return {
+    state: { ...state, inventory },
+    ok: true,
+    message: `Cooked fresh ${recipe.name}!`,
+  };
+}
+
 export function updateCharacterAppearance(
   state: GameState,
   patch: Partial<CharacterAppearance>,
@@ -1106,7 +1222,10 @@ export function buyAnimal(
   };
 }
 
-export function advanceToNextDay(state: GameState): { state: GameState; summary: string } {
+export function advanceToNextDay(
+  state: GameState,
+  wakeInFarmhouse = false,
+): { state: GameState; summary: string } {
   let nextDay = state.time.day + 1;
   let nextSeasonIndex = SEASONS.indexOf(state.time.season);
   let nextYear = state.time.year;
@@ -1185,11 +1304,13 @@ export function advanceToNextDay(state: GameState): { state: GameState; summary:
 
   const nextState: GameState = {
     ...state,
-    location: 'world',
+    location: wakeInFarmhouse ? 'farmhouse' : 'world',
     player: {
       ...state.player,
       x: 11.5,
       y: 15.6,
+      houseX: 3.6,
+      houseY: 4.5,
       zone: 'farm',
       energy: state.player.maxEnergy,
       coins: state.player.coins + shippingEarnings,
@@ -1271,10 +1392,19 @@ export function validateSaveData(raw: unknown): GameState | null {
   if (!candidate.appearance || !candidate.pet) return null;
   const mode = candidate.mode === 'free_exploration' ? 'free_exploration' : 'story';
 
+  const rawLoc = candidate.location as string | undefined;
+  const normalizedLoc: LocationMode =
+    rawLoc === 'house'
+      ? 'farmhouse'
+      : VALID_LOCATIONS.includes(rawLoc as LocationMode)
+        ? (rawLoc as LocationMode)
+        : 'world';
+
   return {
     ...(candidate as GameState),
     mode,
-    location: candidate.location === 'house' ? 'house' : 'world',
+    location: normalizedLoc,
+    storageChest: Array.isArray(candidate.storageChest) ? candidate.storageChest : [],
     trees: Array.isArray(candidate.trees) ? candidate.trees : createInitialTrees(),
     bushes: Array.isArray(candidate.bushes) ? candidate.bushes : createInitialBushes(),
     grassNodes: Array.isArray(candidate.grassNodes) ? candidate.grassNodes : createInitialGrassNodes(),

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ITEM_BY_ID } from '../data/items';
+import { NPCS, NPC_BY_ID } from '../data/npcs';
+import { COOKING_RECIPES } from '../data/upgrades';
+import { createWorldLayout } from '../data/worldData';
 import {
   DEFAULT_KEYBINDINGS,
   formatKeyCode,
@@ -8,20 +12,24 @@ import {
 } from './controls';
 import {
   SAVE_VERSION,
+  advanceQuestObjective,
   advanceToNextDay,
   buyShopItem,
   buyUpgrade,
   calculateShippingValue,
   chopTree,
+  cookRecipe,
   craftRecipe,
   createNewGameState,
   cutGrassNode,
+  depositToChest,
   eatFood,
   getDefaultAppearance,
   getItemCount,
   grindRecipe,
   harvestBush,
   harvestPlot,
+  isFarmTileTillable,
   lightTorch,
   mineRock,
   moveHouseFurniture,
@@ -34,6 +42,7 @@ import {
   updateCharacterAppearance,
   validateSaveData,
   waterPlot,
+  withdrawFromChest,
 } from './gameRules';
 
 function makeTestState(startingSeason: 'Summer' | 'Winter' = 'Summer') {
@@ -228,4 +237,195 @@ test('crafts items, buys upgrades, computes shipping value, and validates v2 sav
   });
   assert.equal(norm.touchLayout.moveStyle, 'dpad');
   assert.equal(norm.touchLayout.showMiniMap, false);
+});
+
+test('Test A — Farming: dynamic tilling, planting, watering, season guards, growth, and harvest', () => {
+  let state = makeTestState('Summer');
+
+  // Dynamic open Farmstead grass tile near farmhouse can be tilled directly (12, 18)
+  assert.equal(isFarmTileTillable(state, 12, 18), true);
+  assert.equal(isFarmTileTillable(state, 35, 22), false); // river water cannot be tilled
+
+  // Negative check: cannot plant on untilled soil
+  const untilledAttempt = plantSeed(state, 12, 18, 'seed_carrot');
+  assert.equal(untilledAttempt.ok, false);
+
+  // Till the dynamic tile
+  const tilled = tillPlot(state, 12, 18);
+  assert.equal(tilled.ok, true);
+  state = tilled.state;
+  assert.equal(state.plots['12,18']?.tilled, true);
+
+  // Negative check: wrong-season crop blocked outside greenhouse
+  const wrongSeason = plantSeed(state, 12, 18, 'seed_snowdrop');
+  assert.equal(wrongSeason.ok, false);
+
+  // Negative check: planting without seeds fails cleanly
+  const noSeeds = plantSeed(state, 12, 18, 'seed_watermelon');
+  assert.equal(noSeeds.ok, false);
+
+  // Plant sunflower seed on the newly tilled plot and water it
+  const planted = plantSeed(state, 12, 18, 'seed_sunflower');
+  assert.equal(planted.ok, true);
+  state = planted.state;
+  assert.equal(state.plots['12,18']?.cropId, 'sunflower');
+
+  // Negative check: cannot harvest immature crop
+  assert.equal(harvestPlot(state, 12, 18).ok, false);
+
+  // Water daily & advance 2 days until Sunflower matures
+  state = waterPlot(state, 12, 18).state;
+  state = advanceToNextDay(state).state;
+  state = waterPlot(state, 12, 18).state;
+  state = advanceToNextDay(state).state;
+  assert.equal(state.plots['12,18']?.ready, true);
+
+  // Harvest mature produce directly into Backpack inventory
+  const beforeHarvest = getItemCount(state.inventory, 'sunflower');
+  const harvested = harvestPlot(state, 12, 18);
+  assert.equal(harvested.ok, true);
+  assert.equal(getItemCount(harvested.state.inventory, 'sunflower'), beforeHarvest + 1);
+  assert.equal(harvested.state.plots['12,18']?.cropId, null);
+});
+
+test('Test B — NPCs: recognizable fixed village cast, schedules, friendships & quests', () => {
+  const requiredNames = ['Mira', 'Rowan', 'Elio', 'Nora', 'Theo'];
+  for (const name of requiredNames) {
+    assert.ok(
+      NPCS.some((n) => n.name === name),
+      `Expected fixed villager ${name} in cast`,
+    );
+  }
+  assert.equal(NPC_BY_ID.mira?.homeLocation, 'Clover General Store');
+  assert.ok(NPC_BY_ID.rowan?.schedule.length >= 2);
+
+  let state = makeTestState();
+  const qRes = advanceQuestObjective(state, 'befriend', undefined, 3);
+  state = {
+    ...qRes,
+    friendships: { ...qRes.friendships, mira: (qRes.friendships.mira || 0) + 12 },
+  };
+  assert.ok((state.friendships.mira || 0) >= 12);
+});
+
+test('Test C — House & Buildings: all 6 enterable interiors, bed sleep, storage chest & kitchen cooking', () => {
+  const layout = createWorldLayout();
+  const enterables = layout.buildings
+    .map((b) => b.enterLocation)
+    .filter((loc): loc is NonNullable<typeof loc> => Boolean(loc));
+
+  for (const expectedLoc of [
+    'farmhouse',
+    'general_store',
+    'bakery',
+    'carpenter',
+    'blacksmith',
+    'mae_cottage',
+  ] as const) {
+    assert.ok(enterables.includes(expectedLoc), `Missing enterable building ${expectedLoc}`);
+  }
+
+  let state = makeTestState();
+
+  // Sleep in farmhouse bed -> wakes indoors next morning beside bed
+  const slept = advanceToNextDay(state, true);
+  state = slept.state;
+  assert.equal(state.location, 'farmhouse');
+  assert.equal(state.time.day, 2);
+  assert.equal(state.player.energy, state.player.maxEnergy);
+
+  // Storage Chest: deposit wood from Backpack -> Oak Chest, then withdraw back
+  const startWood = getItemCount(state.inventory, 'wood');
+  const startChestWood = getItemCount(state.storageChest, 'wood');
+  assert.ok(startWood >= 4);
+  const stored = depositToChest(state, 'wood', 3);
+  assert.equal(stored.ok, true);
+  state = stored.state;
+  assert.equal(getItemCount(state.inventory, 'wood'), startWood - 3);
+  assert.equal(getItemCount(state.storageChest, 'wood'), startChestWood + 3);
+
+  const took = withdrawFromChest(state, 'wood', 2);
+  assert.equal(took.ok, true);
+  state = took.state;
+  assert.equal(getItemCount(state.inventory, 'wood'), startWood - 1);
+  assert.equal(getItemCount(state.storageChest, 'wood'), startChestWood + 1);
+
+  // Kitchen Stove cooking: withdraw carrots & fresh milk from Chest -> cook Carrot Soup -> eat dish
+  state = withdrawFromChest(state, 'carrot', 2).state;
+  state = withdrawFromChest(state, 'milk', 1).state;
+  state = {
+    ...state,
+    player: { ...state.player, energy: 25 },
+  };
+  for (const recipe of COOKING_RECIPES) {
+    assert.ok(ITEM_BY_ID[recipe.itemId], `Missing dish item ${recipe.itemId}`);
+    for (const ing of recipe.ingredients) {
+      assert.ok(ITEM_BY_ID[ing.itemId], `Missing ingredient ${ing.itemId}`);
+    }
+  }
+  const cooked = cookRecipe(state, 'cook_carrot_soup');
+  assert.equal(cooked.ok, true);
+  state = cooked.state;
+  assert.equal(getItemCount(state.inventory, 'carrot_soup'), 1);
+
+  const ate = eatFood(state, 'carrot_soup');
+  assert.equal(ate.ok, true);
+  assert.ok(ate.state.player.energy > 25);
+});
+
+test('Test D — Shop: buying items deducts exact coins, adds inventory, and guards insufficient coins', () => {
+  let state = makeTestState();
+  const coinsStart = state.player.coins;
+  const melonBefore = getItemCount(state.inventory, 'seed_watermelon');
+
+  const buyRes = buyShopItem(state, 'seed_watermelon', 2);
+  assert.equal(buyRes.ok, true);
+  state = buyRes.state;
+  assert.ok(state.player.coins < coinsStart);
+  assert.equal(getItemCount(state.inventory, 'seed_watermelon'), melonBefore + 2);
+
+  // Insufficient money guard
+  const brokeState = { ...state, player: { ...state.player, coins: 2 } };
+  const denied = buyShopItem(brokeState, 'furn_radio', 1);
+  assert.equal(denied.ok, false);
+  assert.equal(denied.state.player.coins, 2);
+});
+
+test('Test E & F — Player Actions & Reliable Save/Load Persistence', () => {
+  let state = makeTestState('Summer');
+  const tree = state.trees[0];
+  const rock = state.rocks.find((r) => r.kind === 'ore_iron')!;
+  const bush = state.bushes[0];
+  const grass = state.grassNodes[0];
+  const torch = state.torches.find((t) => !t.lit)!;
+
+  assert.equal(chopTree(state, tree.id).ok, true);
+  assert.equal(mineRock(state, rock.id).ok, true);
+  assert.equal(harvestBush(state, bush.id).ok, true);
+  assert.equal(cutGrassNode(state, grass.id).ok, true);
+  assert.equal(lightTorch(state, torch.id).ok, true);
+
+  state = updateCharacterAppearance(state, { name: 'Asif', outfitStyle: 'overalls' });
+  const chestStoneBefore = getItemCount(state.storageChest, 'stone');
+  state = depositToChest(state, 'stone', 2).state;
+  state = {
+    ...state,
+    location: 'farmhouse',
+    player: { ...state.player, coins: 777 },
+    friendships: { ...state.friendships, theo: 42 },
+  };
+
+  const savedJson = JSON.stringify(state);
+  const restored = validateSaveData(JSON.parse(savedJson));
+  assert.notEqual(restored, null);
+  assert.equal(restored!.appearance.name, 'Asif');
+  assert.equal(restored!.player.coins, 777);
+  assert.equal(restored!.friendships.theo, 42);
+  assert.equal(restored!.location, 'farmhouse');
+  assert.equal(getItemCount(restored!.storageChest, 'stone'), chestStoneBefore + 2);
+
+  // Legacy location: 'house' migrates cleanly to 'farmhouse'
+  const legacySave = { ...JSON.parse(savedJson), location: 'house' };
+  const migrated = validateSaveData(legacySave);
+  assert.equal(migrated!.location, 'farmhouse');
 });

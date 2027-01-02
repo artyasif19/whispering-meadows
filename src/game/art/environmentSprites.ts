@@ -5,6 +5,7 @@ import {
   FarmUpgrades,
   GrassNode,
   InteriorFurnitureKind,
+  LocationMode,
   RockNode,
   Season,
   TorchNode,
@@ -957,6 +958,7 @@ export function drawInteriorRoomCanvas(
   flooring: FarmUpgrades['flooring'],
   isNight: boolean,
   isWinter: boolean,
+  location: Exclude<LocationMode, 'world'> = 'farmhouse',
 ): HTMLCanvasElement {
   const cols = 16;
   const rows = 12;
@@ -978,15 +980,36 @@ export function drawInteriorRoomCanvas(
     pine: ['#d8b884', '#c5a26d'],
   };
 
-  // Wall band (rows 0..2.2)
-  ctx.fillStyle = wallColors[wallpaper];
+  const effectiveWall =
+    location === 'farmhouse'
+      ? wallColors[wallpaper]
+      : location === 'general_store'
+        ? '#d9ebd9'
+        : location === 'bakery'
+          ? '#f8e6d4'
+          : location === 'carpenter'
+            ? '#ecd8b8'
+            : location === 'blacksmith'
+              ? '#cfc8c0'
+              : '#eed9e0';
+
+  const [fA, fB] =
+    location === 'farmhouse'
+      ? floorColors[flooring]
+      : location === 'blacksmith'
+        ? (['#9f9890', '#8d867e'] as [string, string])
+        : location === 'bakery'
+          ? (['#e8dec9', '#d2c3a8'] as [string, string])
+          : (['#c79a6b', '#b58657'] as [string, string]);
+
+  // Wall band
+  ctx.fillStyle = effectiveWall;
   ctx.fillRect(0, 0, W, 116);
   ctx.fillStyle = '#8b6344';
   ctx.fillRect(0, 106, W, 12);
   strokeSketch(ctx, SKETCH_INK, 2.0, false);
 
-  // Cozy Floorboards
-  const [fA, fB] = floorColors[flooring];
+  // Stardew-style plank / tile floorboards
   for (let y = 118; y < H; y += 24) {
     for (let x = 0; x < W; x += 48) {
       ctx.fillStyle = ((x / 48 + Math.floor(y / 24)) % 2 === 0) ? fA : fB;
@@ -999,54 +1022,147 @@ export function drawInteriorRoomCanvas(
 
   // Sunlit / Starlit Windows
   const winFill = isNight ? '#2c3966' : isWinter ? '#e5eff7' : '#d8f1fa';
-  [180, 540].forEach((wx) => {
+  [120, 580].forEach((wx) => {
     ctx.fillStyle = winFill;
-    traceWobblyRect(ctx, wx, 24, 72, 62, 0.9, wx);
+    traceWobblyRect(ctx, wx, 24, 68, 58, 0.9, wx);
     ctx.fill();
     strokeSketch(ctx, SKETCH_INK, 2.2, false);
     ctx.strokeStyle = '#7d5636';
     ctx.lineWidth = 3;
-    ctx.strokeRect(wx + 2, 26, 68, 58);
+    ctx.strokeRect(wx + 2, 26, 64, 54);
     ctx.beginPath();
-    ctx.moveTo(wx + 36, 26);
-    ctx.lineTo(wx + 36, 84);
-    ctx.moveTo(wx + 2, 55);
-    ctx.lineTo(wx + 70, 55);
+    ctx.moveTo(wx + 34, 26);
+    ctx.lineTo(wx + 34, 80);
+    ctx.moveTo(wx + 2, 53);
+    ctx.lineTo(wx + 66, 53);
     ctx.stroke();
   });
 
-  // Warm Brick Fireplace in top center
-  const fx = W / 2 - 44;
-  ctx.fillStyle = '#b47462';
-  traceWobblyRect(ctx, fx, 14, 88, 98, 1.1, 77);
-  ctx.fill();
-  strokeSketch(ctx, SKETCH_INK, 2.2, false);
-  ctx.fillStyle = '#382c28';
-  ctx.beginPath();
-  ctx.roundRect(fx + 18, 56, 52, 56, [18, 18, 0, 0]);
-  ctx.fill();
-  // Crackling fire inside hearth
-  ctx.fillStyle = '#ff9852';
-  ctx.beginPath();
-  ctx.moveTo(fx + 44, 72);
-  ctx.quadraticCurveTo(fx + 62, 92, fx + 54, 108);
-  ctx.lineTo(fx + 34, 108);
-  ctx.quadraticCurveTo(fx + 26, 92, fx + 44, 72);
-  ctx.fill();
-  ctx.fillStyle = '#ffe585';
-  ctx.beginPath();
-  ctx.arc(fx + 44, 98, 8, 0, Math.PI * 2);
-  ctx.fill();
+  if (location === 'farmhouse' || location === 'mae_cottage') {
+    // Brick Fireplace in top center
+    const fx = W / 2 - 44;
+    ctx.fillStyle = '#b47462';
+    traceWobblyRect(ctx, fx, 14, 88, 98, 1.1, 77);
+    ctx.fill();
+    strokeSketch(ctx, SKETCH_INK, 2.2, false);
+    ctx.fillStyle = '#382c28';
+    ctx.beginPath();
+    ctx.roundRect(fx + 18, 56, 52, 56, [18, 18, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = '#ff9852';
+    ctx.beginPath();
+    ctx.moveTo(fx + 44, 72);
+    ctx.quadraticCurveTo(fx + 62, 92, fx + 54, 108);
+    ctx.lineTo(fx + 34, 108);
+    ctx.quadraticCurveTo(fx + 26, 92, fx + 44, 72);
+    ctx.fill();
+    ctx.fillStyle = '#ffe585';
+    ctx.beginPath();
+    ctx.arc(fx + 44, 98, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (location === 'farmhouse') {
+      // Built-in Country Kitchen Stove & Countertop at tile (5, 2.35) -> x=228..300, y=92..152
+      ctx.fillStyle = '#8b5e3c';
+      traceWobblyRect(ctx, 214, 96, 86, 52, 0.9, 31);
+      ctx.fill();
+      strokeSketch(ctx, SKETCH_INK, 2.0, false);
+      ctx.fillStyle = '#4e4c52';
+      ctx.fillRect(222, 102, 32, 22);
+      ctx.fillStyle = '#e58d7e';
+      ctx.beginPath();
+      ctx.arc(238, 113, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f5e2c4';
+      ctx.fillRect(260, 100, 32, 18);
+      strokeSketch(ctx, SKETCH_INK, 1.4, false);
+      ctx.fillStyle = '#342720';
+      ctx.font = 'bold 9px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KITCHEN', 257, 144);
+
+      // Built-in Farmhouse Storage Chest at tile (13.4, 5.2) -> x=622..668, y=224..266
+      ctx.fillStyle = '#a86f3f';
+      traceWobblyRect(ctx, 622, 228, 46, 36, 0.8, 41);
+      ctx.fill();
+      strokeSketch(ctx, SKETCH_INK, 2.0, false);
+      ctx.fillStyle = '#f2cc65';
+      ctx.fillRect(640, 240, 10, 8);
+      ctx.strokeRect(622, 242, 46, 2);
+      ctx.fillStyle = '#342720';
+      ctx.fillText('CHEST', 645, 276);
+    } else {
+      // Aunt Mae's Loom & Herb Table
+      ctx.fillStyle = '#9c6e46';
+      traceWobblyRect(ctx, 220, 150, 110, 68, 1, 51);
+      ctx.fill();
+      strokeSketch(ctx, SKETCH_INK, 2.0, false);
+      ['#e58d7e', '#67bfa4', '#f2cc65'].forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(232 + i * 30, 162, 22, 40);
+      });
+    }
+  } else {
+    // Store / Bakery / Carpenter / Blacksmith Counter & Stock Displays!
+    ctx.fillStyle = '#966842';
+    traceWobblyRect(ctx, 240, 178, 288, 52, 1.1, 61);
+    ctx.fill();
+    strokeSketch(ctx, SKETCH_INK, 2.2, false);
+    ctx.fillStyle = '#d9ae7e';
+    ctx.fillRect(246, 182, 276, 16);
+    // Cash Register / Ledger
+    ctx.fillStyle = '#e5bd5a';
+    traceWobblyRect(ctx, 430, 162, 34, 24, 0.7, 63);
+    ctx.fill();
+    strokeSketch(ctx, SKETCH_INK, 1.6, false);
+
+    // Back shelves or forge
+    if (location === 'blacksmith') {
+      ctx.fillStyle = '#6f6b69';
+      traceWobblyRect(ctx, 320, 42, 128, 72, 1.0, 66);
+      ctx.fill();
+      strokeSketch(ctx, SKETCH_INK, 2.2, false);
+      ctx.fillStyle = '#ff9852';
+      ctx.beginPath();
+      ctx.arc(384, 96, 20, Math.PI, 0);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#8b5e3c';
+      traceWobblyRect(ctx, 236, 48, 296, 62, 0.9, 67);
+      ctx.fill();
+      strokeSketch(ctx, SKETCH_INK, 2.0, false);
+      ['#e58d7e', '#67bfa4', '#f2cc65', '#9ab87c', '#e8a2c8'].forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(266 + i * 56, 76, 13, 0, Math.PI * 2);
+        ctx.fill();
+        strokeSketch(ctx, SKETCH_INK, 1.4, false);
+      });
+    }
+
+    ctx.fillStyle = '#342720';
+    ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    const counterLabel =
+      location === 'general_store'
+        ? 'SEED & GENERAL COUNTER'
+        : location === 'bakery'
+          ? 'BAKERY PASTRY COUNTER'
+          : location === 'carpenter'
+            ? 'CARPENTRY & UPGRADE COUNTER'
+            : 'FORGE & GRINDER COUNTER';
+    ctx.fillText(counterLabel, 384, 218);
+  }
 
   // Exit Doormat (bottom center)
   ctx.fillStyle = '#d98f80';
-  traceWobblyRect(ctx, W / 2 - 38, H - 40, 76, 30, 0.9, 88);
+  traceWobblyRect(ctx, W / 2 - 42, H - 42, 84, 32, 0.9, 88);
   ctx.fill();
   strokeSketch(ctx, SKETCH_INK, 1.8, false);
   ctx.fillStyle = '#fff9ec';
   ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('EXIT DOOR', W / 2, H - 21);
+  ctx.fillText('EXIT DOOR', W / 2, H - 22);
 
   // Outer wall trim
   ctx.strokeStyle = SKETCH_INK;

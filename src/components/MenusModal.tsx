@@ -4,11 +4,13 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ChefHat,
   Hammer,
   Home,
   Keyboard,
   Maximize2,
   Minimize2,
+  Package,
   RotateCcw,
   RotateCw,
   Settings,
@@ -23,6 +25,7 @@ import { ITEM_BY_ID } from '../game/data/items';
 import { NPC_BY_ID, NPCS, SHOP_STOCK } from '../game/data/npcs';
 import { QUEST_BY_ID } from '../game/data/quests';
 import {
+  COOKING_RECIPES,
   CRAFTING_RECIPES,
   FLOORINGS,
   FURNITURE_CATALOG,
@@ -74,6 +77,9 @@ interface MenusModalProps {
   onEatItem: (itemId: string) => void;
   onShipAll: () => void;
   onBuyItem: (itemId: string, qty?: number) => void;
+  onDepositChest?: (itemId: string, qty?: number) => void;
+  onWithdrawChest?: (itemId: string, qty?: number) => void;
+  onCook?: (recipeId: string) => void;
   onCraft: (recipeId: string) => void;
   onGrind: (recipeId: string) => void;
   onUpgrade: (upgradeId: string) => void;
@@ -126,6 +132,9 @@ export function MenusModal({
   onEatItem,
   onShipAll,
   onBuyItem,
+  onDepositChest,
+  onWithdrawChest,
+  onCook,
   onCraft,
   onGrind,
   onUpgrade,
@@ -252,25 +261,27 @@ export function MenusModal({
     quests: 'Quest Journal',
     crafting: 'Crafting Workbench',
     grinder: 'Suncrest Stone Grinder Mill',
+    chest: 'Oak Storage Chest',
+    kitchen: 'Farmhouse Kitchen & Stove',
     animals: 'Animals & Companion Pet',
     upgrades: 'Construction & Upgrades',
     shop:
       shopType === 'bakery'
-        ? 'Honeycrust Bakery'
+        ? 'Honeycrust Bakery (Mabel)'
         : shopType === 'blacksmith'
-          ? 'Ember Blacksmith'
+          ? 'Ember Blacksmith (Bram)'
           : shopType === 'carpenter'
-            ? 'Rowan Carpentry'
+            ? 'Theo’s Carpentry Workshop'
             : shopType === 'livestock'
               ? 'Pippa’s Meadow Livestock'
-              : 'Clover General Store',
+              : 'Clover General Store (Mira & Nora)',
     settings: 'Audio & Settings',
     credits: 'Credits & Studio',
     house: 'Cottage Interior Designer',
   };
 
   const isCoralHeader =
-    menu === 'crafting' || menu === 'quests' || menu === 'animals' || menu === 'wardrobe';
+    menu === 'crafting' || menu === 'quests' || menu === 'animals' || menu === 'wardrobe' || menu === 'kitchen';
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#332722]/52 p-3 sm:p-6">
@@ -714,6 +725,173 @@ export function MenusModal({
                       >
                         <Hammer className="h-3.5 w-3.5" />
                         Grind &amp; Refine (+{rec.outputQty} {outDef?.name})
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {menu === 'chest' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-[#f5ebd4] border border-[#e0d2b6] px-4 py-3 text-xs font-medium text-[#5a3e2b]">
+                Store extra seeds, ore, harvests, and dishes safely inside your Oak Farmhouse Storage Chest. Items persist across saves!
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl bg-[#fbf2df] border border-[#6b4b34]/25 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#342720] flex items-center gap-1.5">
+                      <Package className="h-4 w-4 text-[#5cb398]" /> Backpack ({state.inventory.reduce((s, x) => s + x.quantity, 0)})
+                    </h3>
+                    <span className="text-[11px] font-semibold text-[#635147]">Deposit into Chest</span>
+                  </div>
+                  {state.inventory.length === 0 ? (
+                    <p className="text-xs text-[#635147] py-4 text-center">Backpack is empty.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                      {state.inventory.map((slot) => {
+                        const def = ITEM_BY_ID[slot.itemId];
+                        if (!def) return null;
+                        return (
+                          <div key={slot.itemId} className="flex items-center justify-between gap-2 rounded-xl bg-[#fffaf0] border border-[#e0d2b6] px-3 py-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <ItemGlyphSvg category={def.category} color={def.color} className="w-6 h-6 shrink-0" />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-[#342720] truncate">{def.name}</div>
+                                <div className="font-mono-num text-[10px] text-[#635147]">Qty: {slot.quantity}</div>
+                              </div>
+                            </div>
+                            <div className="flex gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => onDepositChest?.(slot.itemId, 1)}
+                                className="cg-btn-sage cursor-pointer rounded-lg px-2 py-1 text-[11px] font-bold"
+                              >
+                                Store 1
+                              </button>
+                              {slot.quantity > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => onDepositChest?.(slot.itemId, slot.quantity)}
+                                  className="storybook-btn cursor-pointer rounded-lg px-2 py-1 text-[11px] font-bold"
+                                >
+                                  All
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl bg-[#fbf2df] border border-[#6b4b34]/25 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#342720] flex items-center gap-1.5">
+                      <Home className="h-4 w-4 text-[#d67a5c]" /> Oak Chest ({state.storageChest.reduce((s, x) => s + x.quantity, 0)})
+                    </h3>
+                    <span className="text-[11px] font-semibold text-[#635147]">Take to Backpack</span>
+                  </div>
+                  {state.storageChest.length === 0 ? (
+                    <p className="text-xs text-[#635147] py-4 text-center">Storage chest is empty.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                      {state.storageChest.map((slot) => {
+                        const def = ITEM_BY_ID[slot.itemId];
+                        if (!def) return null;
+                        return (
+                          <div key={slot.itemId} className="flex items-center justify-between gap-2 rounded-xl bg-[#fffaf0] border border-[#e0d2b6] px-3 py-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <ItemGlyphSvg category={def.category} color={def.color} className="w-6 h-6 shrink-0" />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-[#342720] truncate">{def.name}</div>
+                                <div className="font-mono-num text-[10px] text-[#635147]">Stored: {slot.quantity}</div>
+                              </div>
+                            </div>
+                            <div className="flex gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => onWithdrawChest?.(slot.itemId, 1)}
+                                className="storybook-btn-primary cursor-pointer rounded-lg px-2 py-1 text-[11px] font-bold"
+                              >
+                                Take 1
+                              </button>
+                              {slot.quantity > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => onWithdrawChest?.(slot.itemId, slot.quantity)}
+                                  className="storybook-btn cursor-pointer rounded-lg px-2 py-1 text-[11px] font-bold"
+                                >
+                                  All
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {menu === 'kitchen' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#fbf2df] border border-[#e0d2b6] px-4 py-3 text-xs font-medium text-[#5a3e2b]">
+                <span>Cook home-style farmhouse meals to restore energy for mining, tilling, and long nights by the campfire!</span>
+                <span className="font-mono-num font-bold text-[#342720]">
+                  Energy: {Math.round(state.player.energy)} / {state.player.maxEnergy}
+                </span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {COOKING_RECIPES.map((rec) => {
+                  const dish = ITEM_BY_ID[rec.itemId];
+                  const canCook = rec.ingredients.every(
+                    (ing) => getItemCount(state.inventory, ing.itemId) >= ing.quantity,
+                  );
+                  return (
+                    <div key={rec.id} className="cg-slot flex flex-col justify-between p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fffdf7] border border-[#e0d2b6]">
+                          <ItemGlyphSvg
+                            category={dish?.category ?? 'food'}
+                            color={dish?.color ?? '#e2985d'}
+                            className="w-8 h-8"
+                          />
+                        </div>
+                        <div>
+                          <h4 className="font-display text-lg font-bold text-[#342720]">{rec.name}</h4>
+                          <p className="text-xs text-[#635147] mt-0.5">{rec.description}</p>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                        {rec.ingredients.map((ing) => {
+                          const have = getItemCount(state.inventory, ing.itemId);
+                          return (
+                            <span
+                              key={ing.itemId}
+                              className={`rounded-lg px-2 py-0.5 ${
+                                have >= ing.quantity
+                                  ? 'bg-[#e3efd7] text-[#325224]'
+                                  : 'bg-[#f7ded9] text-[#7a3123]'
+                              }`}
+                            >
+                              {ITEM_BY_ID[ing.itemId]?.name ?? ing.itemId} ({have}/{ing.quantity})
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canCook}
+                        onClick={() => onCook?.(rec.id)}
+                        className="storybook-btn-primary mt-3 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed rounded-xl py-2 text-xs font-bold"
+                      >
+                        <ChefHat className="h-3.5 w-3.5" />
+                        Cook {dish?.name ?? rec.name}
                       </button>
                     </div>
                   );
@@ -1216,6 +1394,20 @@ export function MenusModal({
                       <Home className="h-4 w-4" /> Step Outside to Farm
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => onOpenMenuDirect?.('kitchen')}
+                    className="storybook-btn flex items-center justify-center gap-1.5 cursor-pointer rounded-xl py-2 text-xs font-semibold"
+                  >
+                    <ChefHat className="h-4 w-4" /> Kitchen Stove (Cook)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenMenuDirect?.('chest')}
+                    className="storybook-btn flex items-center justify-center gap-1.5 cursor-pointer rounded-xl py-2 text-xs font-semibold"
+                  >
+                    <Package className="h-4 w-4" /> Open Storage Chest
+                  </button>
                   <button
                     type="button"
                     onClick={() => onOpenMenuDirect?.('wardrobe')}
@@ -1746,7 +1938,7 @@ export function MenusModal({
                 )}
               </div>
               <p className="text-center font-mono-num text-[11px] text-[#8a755e]">
-                Whispering Meadows · Cozy Grove Rebuild v2.0.0 (100% Offline)
+                Whispering Meadows · Cozy Grove × Stardew Valley Edition v2.1.0 (100% Offline)
               </p>
             </div>
           )}

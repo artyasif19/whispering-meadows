@@ -1,15 +1,15 @@
-# Whispering Meadows v2.0.0 — Cozy Grove Rebuild Release Notes
+# Whispering Meadows v2.1.0 — Cozy Grove × Stardew Valley Fusion
 
 **Created & Directed by:** Asif  
-**Edition:** Cozy Grove Watercolor Edition (100% Offline PC & Android)  
+**Edition:** Cozy Grove × Stardew Valley Fusion (100% Offline PC & Android)  
 **Package Identifier:** `com.asif.whisperingmeadows`  
 **Minimum Android Version:** Android 7.0 Nougat (API 24)
 
-## Highlights in v2.0.0
-- **Cozy Grove Hand-Inked Watercolor Engine**: Ground-up canvas painters for golden-ochre Summer & Snowy Winter terrain, pen cross-hatching, cotton paper grain, thin animated clouds & cloud shadows, Sunny/Windy/Rain/Storm/Snowy/Blizzard weather, and Dawn → Morning → Noon → Sunset → Night transitions.
-- **True Y-Sorting & Solid Collisions**: Fixed walking/running under houses, barns, and trees by moving all sprites out of Phaser Containers directly onto the depth-sorted display list (`depth = footY`), pairing solid lower-wall footprints with smooth roof/canopy transparency when walking behind tall sprites.
-- **Enterable House Interior & Furniture Designer**: Walk right inside your Farmhouse to rest in bed, change dresses/outfits at your Carved Wardrobe anytime, play your 1965 Vintage Radio, customize Wallpaper & Flooring, and place/move/rotate 10 furniture pieces.
-- **Rich Nature, Quarry Mining & Stone Grinder**: Berry/flower/hedge bushes, 3 sizes of swaying cuttable grass, small/big stones & boulders/ores, Lotus Pond with animated fish & frogs, 3 river bridges, 7 choppable tree species with flushing birds, and the Suncrest Stone Grinder Mill.
-- **Fire Torch, Colorful Night Event & Retro Vehicles**: 9-tool dock with Fire Torch (`8`), auto-lit colorful night festival lanterns, dense townsfolk including elders (`Grandpa Arthur`, `Aunt Mae`) & roaming kids (`Leo`, `Maya`, `Sam`, `Lily`), plus cruising 1957 sedans, 1968 farm pickups, 1974 motorcycles, and 1960s bicycles with evening headlights.
-- **Live Mini-Map & Stardew Valley Map**: Always-on live Mini-Map widget (`M` or tap to expand) tracking player, friends, kids, vehicles, and lanterns.
-- **100% Offline PC `.exe`/`.zip` & Android APK Pipeline**: Zero network calls, full PC Key Controls + Touch Layout controls (`3×3` compact mobile tool grid + Mini-Map toggle), and Capacitor 7 + Electron 45 packaging.
+## What’s New in v2.1.0
+- **Working Farming Anywhere on Your Farmstead**: Till open Farmstead grass directly with Left Mouse Click or `Space` (smart adjacent/foot-tile fallback), plant seasonal crops with clear feedback, water, advance days, and harvest produce into your Backpack.
+- **All 6 Buildings Truly Enterable**: Step indoors into your **Farmhouse**, **Clover General Store** (`Mira` & `Nora`), **Honeycrust Bakery** (`Mabel`), **Theo’s Carpentry Workshop** (`Theo`), **Ember Blacksmith** (`Bram`), and **Aunt Mae’s Ivy Cottage** (`Aunt Mae`) with visible door mats and indoor return exits.
+- **Farmhouse Storage Chest & Kitchen Stove**: Deposit and withdraw stacks in your **Oak Storage Chest** (`chest`), cook energy-restoring recipes at your **Kitchen Stove** (`kitchen`), sleep in bed to wake right beside your cottage hearth, customize Wallpaper/Flooring/10 furniture pieces, and change outfits at your **Carved Wardrobe**.
+- **Understandable Village Cast & Schedules**: Fixed recognizable cast led by **Mira**, **Rowan**, **Elio**, **Nora**, **Theo**, **Mabel**, **Bram**, **Pippa**, **Grandpa Arthur**, **Aunt Mae**, plus roaming kids (**Leo**, **Maya**, **Sam**, **Lily**) and cruising 1950s–1980s vintage vehicles.
+- **Character Creator Without Random Names**: Enter your own farmer name freely (male/female, hairstyles, outfits, dresses, hats, accessories, Cat/Dog companion + Summer Sun or Snowy Winter start).
+- **PC Mouse + Keybind Upgrades & Mobile Touch Dock**: Left-click tile targeting, right-click interact, `I` or `Tab` Backpack toggle, `J` Quests, `M` Map, `1–9` Stardew-style bottom Quick Hotbar + Cozy Grove docks, plus customizable `3×3` Android touch controls & mini-map.
+- **Gameplay Verification Suite (Tests A–F)**: Automated verification covering dynamic farming/harvest, NPC schedules & quests, 6 interiors + bed/chest/kitchen, shop transactions & balance guards, tools/grinder actions, and JSON save/load persistence.

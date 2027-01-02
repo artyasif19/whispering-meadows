@@ -63,6 +63,10 @@ export default function App() {
       onToast: (t) => pushToast(t),
       onStateChange: (s) => setGameState({ ...s }),
       onOpenMenu: (m) => setActiveMenu(m),
+      onOpenShop: (shop) => {
+        setShopType(shop);
+        setActiveMenu('shop');
+      },
     });
     engineRef.current = engine;
     engine.mount(canvasHostRef.current);
@@ -188,7 +192,7 @@ export default function App() {
 
         if (dialogue || fishing) return;
 
-        if (matchesKeyCode(e.code, kb.inventory)) {
+        if (matchesKeyCode(e.code, kb.inventory) || (!isCodeBoundToAny(e.code, kb) && (e.code === 'Tab' || e.code === 'KeyI'))) {
           e.preventDefault();
           setActiveMenu((m) => (m === 'inventory' ? null : 'inventory'));
         } else if (matchesKeyCode(e.code, kb.map)) {
@@ -424,6 +428,9 @@ export default function App() {
           onEatItem={(id) => engineRef.current?.eatItem(id)}
           onShipAll={() => engineRef.current?.shipAllHarvests()}
           onBuyItem={(id, qty) => engineRef.current?.buyItem(id, qty)}
+          onDepositChest={(id, qty) => engineRef.current?.depositChestItem(id, qty)}
+          onWithdrawChest={(id, qty) => engineRef.current?.withdrawChestItem(id, qty)}
+          onCook={(id) => engineRef.current?.cookDish(id)}
           onCraft={(id) => engineRef.current?.craft(id)}
           onGrind={(id) => engineRef.current?.grindMaterial(id)}
           onUpgrade={(id) => engineRef.current?.upgrade(id)}
@@ -447,7 +454,7 @@ export default function App() {
           onOpenMenuDirect={(m) => setActiveMenu(m)}
           onSleep={() => {
             setActiveMenu(null);
-            engineRef.current?.sleepToNextDay();
+            engineRef.current?.sleepToNextDay(gameState.location === 'farmhouse');
           }}
         />
       )}

@@ -1,47 +1,43 @@
-# Whispering Meadows — Cozy Grove Edition (v2.0.0)
+# Whispering Meadows — Cozy Grove × Stardew Valley Edition (v2.1.0)
 
 **Created & Directed by:** Asif  
-**Version:** `2.0.0`  
+**Version:** `2.1.0`  
 **Platforms:** 100% Offline PC Desktop (Electron Windows / Linux) · 100% Offline Android APK (Capacitor 7) · Local Browser
 
-Whispering Meadows v2.0.0 is a ground-up **Cozy Grove-inspired** hand-inked watercolor cozy life & farming simulation. Stroll across golden-ochre Summer pastures and crisp Snowy Winter hills, fish beneath pink lotus blossoms, chop woodland trees with perched songbirds, mine mountain quarry veins & crush ores in the Suncrest Stone Grinder Mill, step inside your walkable cottage interior to arrange furniture or change dresses, wave at friends, elders, roaming kids, and 1950s–1980s vintage vehicles along the country lane, and gather under colorful paper lanterns & fire braziers at night — **100% offline**.
+Whispering Meadows v2.1.0 blends **Cozy Grove’s** warm hand-inked watercolor storybook aesthetic with **Stardew Valley’s** crisp farming loop, responsive 4-direction animations, enterable town buildings, kitchen cooking, storage chests, and recognizable village life — **100% offline**.
 
 ---
 
-## What Was Rebuilt in v2.0.0
+## What’s New & Fixed in v2.1.0
 
-- **Authentic Cozy Grove Art Direction & True Y-Sorting**:
-  - Multi-layer watercolor terrain washes, pen cross-hatching shadows, cotton paper grain, thin animated drifting clouds & ground cloud shadows.
-  - **Fixed "Running Under Homes, Barn & Trees"**: Removed container depth blocking; all buildings, 7 tree species, rocks, bushes, torches, NPCs, kids, pets, farm animals, wildlife, and vintage vehicles depth-sort per frame by exact ground foot anchor (`depth = footY`), backed by solid lower-wall footprint colliders and automatic roof/canopy transparency fade when walking behind tall structures.
-- **2 Rich Seasons (Summer Sun & Snowy Winter Story Mode)**:
-  - Start directly in **Summer Sun** or **Snowy Winter** from Character Creator, plus 10-day seasonal cycles with Sunny, Cloudy, Windy, Rain, Storm (lightning), Snowy, and Blizzard weather.
-- **Walkable Enterable Farmhouse Interior & Furniture Designer**:
-  - Step straight through your Farmhouse front door to walk around your cottage hearth, sleep in your **Bed**, change outfits/dresses/hats anytime at the **Carved Wardrobe**, play the **1965 Vintage Radio**, and freely place, move, rotate, store, Wallpaper, and Floor your furniture (**Bed, Oak Table, Chairs, Wardrobe, Bookshelf, Sofa, Braided Rug, Lamp, 1965 Radio, Potted Plant**).
-- **Rich Nature, Quarry Mining & Stone Grinder Mill**:
-  - Berry/flower/hedge bushes, 3 sizes of swaying cuttable grass, small stones/big stones/boulders/Iron & Echo Quartz ore veins, Lotus Blossom Pond with swimming fish & hopping frogs, 3 river bridges over Willowbend River, 7 choppable tree species with flushing birds, plus the **Suncrest Stone Grinder Mill** (`Polished Mortar`, `Refined Iron Bar`, `Cut Lotus Gem`, `Watercolor Pigment`).
-- **Night Lantern Event & Fire Torch Tool (Slot 8)**:
-  - Watch Sunset turn to Night as colorful festival lanterns ignite automatically and friends, family elders (`Grandpa Arthur`, `Aunt Mae`), and roaming kids (`Leo`, `Maya`, `Sam`, `Lily`) gather at Meadowbrook Square; ignite stone braziers and campfires with your **Fire Torch**.
-- **1950s–1980s Retro Vehicles & Wildlife**:
-  - 1957 Meadowbrook Coupe, 1968 Harvest Pickup, 1974 Countryside Motorcycle, and 1960s Bicycles cruise the country road with evening headlights, alongside pond frogs, swimming ducks, rabbits, squirrels, foxes, and robins.
-- **Stardew-Style Valley Map & Live Mini-Map HUD**:
-  - Always-visible Mini-Map widget (`M` or tap) tracking live NPCs, kids, lit lanterns, and moving vintage cars across all 7 landmarks.
-- **Customizable PC Key Controls & Touch Layout Controls**:
-  - Remappable keyboard bindings (`Settings → PC Key Controls`) and full Android touch customization (`Joystick` vs `4-Way D-Pad`, `Left/Right Handedness`, `Size`, `Opacity`, `Sprint`, `Mini-Map toggle`).
+- **Stardew Valley × Cozy Grove Visual & Gameplay Fusion**:
+  - Multi-layer watercolor terrain washes, pen cross-hatching shadows, cotton paper grain, thin animated clouds, plus true 4-direction character animations (`down`, `up` back-view, `left`/`right`, and tool-swing frames) and true ground Y-sorting (`depth = footY`) so the player never clips under roofs, barns, or trees.
+- **Working Farming Anywhere on Your Farmstead**:
+  - Hoe any open grass or soil tile on the Farmstead (via **Left Mouse Click** or `Space`), plant seasonal Summer/Winter seeds, water crops daily, watch multi-stage growth, and harvest produce into your Backpack.
+- **6 Enterable Buildings & Interactive Interiors**:
+  - Walk through doors across the map into your **Farmhouse**, **Clover General Store** (`Mira` & `Nora`), **Honeycrust Bakery** (`Mabel`), **Theo’s Carpentry Workshop** (`Theo`), **Ember Blacksmith** (`Bram`), and **Aunt Mae’s Ivy Cottage** (`Aunt Mae`).
+  - Inside your Farmhouse: sleep in **Bed** (wake indoors next morning), cook meals at the **Kitchen Stove**, store stacks in your **Oak Storage Chest**, change outfits at your **Carved Wardrobe**, play your **1965 Vintage Radio**, and customize Wallpaper, Flooring & Furniture.
+- **Recognizable Village Cast & Schedules**:
+  - Fixed villagers with clear roles and schedules (**Mira**, **Rowan**, **Elio**, **Nora**, **Theo**, **Mabel**, **Bram**, **Pippa**, **Grandpa Arthur**, **Aunt Mae**) plus roaming kids (**Leo**, **Maya**, **Sam**, **Lily**) and 1950s–1980s vintage vehicles cruising the country road.
+- **Character Creator + Pet Companion + Two Seasons**:
+  - Enter your own custom Farmer Name (never randomly generated), choose Male/Female, hairstyles, eyes, outfits, dresses, hats, accessories, Cat or Dog companion, and **Summer Sun** or **Snowy Winter** Story Mode start.
+- **PC Controls + Android Touch Layout Controls**:
+  - Desktop bottom **1–9 Stardew Hotbar**, Cozy Grove quick docks, Left Click tool target hover highlight, Right Click interact, `I`/`Tab` Backpack, plus customizable Android touch layout (`Joystick` / `4-Way D-Pad`, `Left/Right Handedness`, `Size`, `Opacity`, `Sprint`, `Mini-Map toggle`).
 
 ---
 
 ## Default Controls
 
 ### PC / Desktop (`Settings → PC Key Controls`)
-| Key | Action |
+| Key / Input | Action |
 |---|---|
 | `W A S D` / Arrow Keys | Move (Hold `Shift` to run) |
-| `Space` | Use equipped tool / Fire Torch / Cast fishing line |
-| `E` | Interact / Enter or Exit Farmhouse / Grind / Talk |
+| `Left Click` / `Space` | Use equipped tool on hovered/faced tile / Fire Torch / Cast fishing line |
+| `Right Click` / `E` | Interact / Enter or Exit Building / Cook / Chest / Talk / Shop Counter |
 | `F` | Pet & care for Dog/Cat companion |
 | `Q` / `R` | Previous / Next tool |
 | `1–9` | Select tool directly (`8` = Fire Torch) |
-| `Tab` | Backpack & Produce |
+| `I` or `Tab` | Backpack & Produce |
 | `M` | Stardew-Style Valley Map |
 | `J` | Quest Journal |
 | `F11` | Toggle Fullscreen |
@@ -57,8 +53,8 @@ npm run pc:build
 ```
 
 Outputs in `dist-pc/`:
-- `Whispering-Meadows-v2.0.0-PC-Portable.exe`
-- `Whispering-Meadows-v2.0.0-PC-x64.zip`
+- `Whispering-Meadows-v2.1.0-PC-Portable.exe`
+- `Whispering-Meadows-v2.1.0-PC-x64.zip`
 
 ## Credits & Licensing
 - **Created & Directed by:** **Asif** — Creative Direction, Art Vision, Game Design & Production

@@ -5,6 +5,7 @@ import {
   ForageNode,
   GrassNode,
   HouseFurnitureItem,
+  LocationMode,
   RockNode,
   TileKind,
   TorchNode,
@@ -59,6 +60,7 @@ export interface BuildingDef {
   colliderH: number;
   doorX?: number;
   doorY?: number;
+  enterLocation?: LocationMode;
   collides: boolean;
   label?: string;
 }
@@ -253,8 +255,9 @@ export function createWorldLayout(): WorldLayout {
       colliderH: 2.65,
       doorX: 11.5,
       doorY: 14.6,
+      enterLocation: 'farmhouse',
       collides: true,
-      label: 'Enter House (E)',
+      label: 'Enter Farmhouse (E)',
     },
     {
       id: 'shipping_bin',
@@ -370,8 +373,11 @@ export function createWorldLayout(): WorldLayout {
       tileH: 3.4,
       colliderOffsetY: 1.2,
       colliderH: 2.2,
+      doorX: 41.6,
+      doorY: 21.3,
+      enterLocation: 'general_store',
       collides: true,
-      label: 'Fern’s Seed Store (E)',
+      label: 'Enter Clover General Store (E)',
     },
     {
       id: 'bakery',
@@ -383,8 +389,11 @@ export function createWorldLayout(): WorldLayout {
       tileH: 3.4,
       colliderOffsetY: 1.2,
       colliderH: 2.2,
+      doorX: 51.6,
+      doorY: 21.3,
+      enterLocation: 'bakery',
       collides: true,
-      label: 'Mabel’s Bakery (E)',
+      label: 'Enter Honeycrust Bakery (E)',
     },
     {
       id: 'blacksmith',
@@ -396,12 +405,15 @@ export function createWorldLayout(): WorldLayout {
       tileH: 3.2,
       colliderOffsetY: 1.1,
       colliderH: 2.1,
+      doorX: 55.4,
+      doorY: 28.0,
+      enterLocation: 'blacksmith',
       collides: true,
-      label: 'Bram’s Blacksmith (E)',
+      label: 'Enter Ember Blacksmith (E)',
     },
     {
       id: 'carpenter',
-      name: 'Rowan Carpentry',
+      name: 'Theo’s Carpentry Workshop',
       kind: 'carpenter',
       tileX: 53.6,
       tileY: 29.4,
@@ -409,8 +421,11 @@ export function createWorldLayout(): WorldLayout {
       tileH: 3.2,
       colliderOffsetY: 1.1,
       colliderH: 2.1,
+      doorX: 55.5,
+      doorY: 33.0,
+      enterLocation: 'carpenter',
       collides: true,
-      label: 'Rowan Carpentry & Furniture (E)',
+      label: 'Enter Carpentry Workshop (E)',
     },
     {
       id: 'grinder_mill',
@@ -474,8 +489,11 @@ export function createWorldLayout(): WorldLayout {
       tileH: 3.0,
       colliderOffsetY: 1.1,
       colliderH: 1.9,
+      doorX: 41.8,
+      doorY: 39.6,
+      enterLocation: 'mae_cottage',
       collides: true,
-      label: 'Aunt Mae’s Cottage (E)',
+      label: 'Enter Aunt Mae’s Cottage (E)',
     },
   ];
 

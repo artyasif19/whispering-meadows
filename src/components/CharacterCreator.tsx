@@ -29,14 +29,18 @@ const PET_PRESETS: { species: PetSpecies; label: string; coatColor: string; acce
 ];
 
 export function CharacterCreator({ mode, onBack, onConfirm }: CharacterCreatorProps) {
-  const [appearance, setAppearance] = useState<CharacterAppearance>(() => getDefaultAppearance('female'));
+  const [appearance, setAppearance] = useState<CharacterAppearance>(() => ({
+    ...getDefaultAppearance('female'),
+    name: '',
+  }));
+  const [nameError, setNameError] = useState<string | null>(null);
   const [petIdx, setPetIdx] = useState(0);
   const [petName, setPetName] = useState('Barnaby');
   const [startingSeason, setStartingSeason] = useState<Season>('Summer');
 
   const selectGender = (gender: 'male' | 'female') => {
     const preset = getDefaultAppearance(gender);
-    setAppearance({ ...preset, name: appearance.name.trim() ? appearance.name : preset.name });
+    setAppearance({ ...preset, name: appearance.name });
   };
 
   const chosenPet = PET_PRESETS[petIdx];
@@ -87,7 +91,9 @@ export function CharacterCreator({ mode, onBack, onConfirm }: CharacterCreatorPr
               </button>
             </div>
 
-            <CharacterPreviewSvg appearance={appearance} className="w-44 h-56" />
+            <div className="transition-transform duration-500 animate-bounce" style={{ animationDuration: '2.8s' }}>
+              <CharacterPreviewSvg appearance={appearance} className="w-44 h-56" />
+            </div>
 
             <div className="w-full rounded-2xl bg-[#fffaf0] border-2 border-[#e2d4ba] p-3">
               <label htmlFor="farmer-name" className="block text-[10px] font-bold uppercase tracking-wider text-[#635147]">
@@ -97,10 +103,17 @@ export function CharacterCreator({ mode, onBack, onConfirm }: CharacterCreatorPr
                 id="farmer-name"
                 type="text"
                 maxLength={16}
+                placeholder="Type your farmer name..."
                 value={appearance.name}
-                onChange={(e) => setAppearance({ ...appearance, name: e.target.value })}
+                onChange={(e) => {
+                  setNameError(null);
+                  setAppearance({ ...appearance, name: e.target.value });
+                }}
                 className="mt-1 w-full rounded-xl border-2 border-[#d8c8ad] bg-[#fffdf7] px-3 py-1.5 text-sm font-bold text-[#342720] focus:outline-none focus:border-[#5cb398]"
               />
+              {nameError && (
+                <p className="mt-1 text-[11px] font-bold text-[#b84438]">{nameError}</p>
+              )}
             </div>
 
             {/* Season Start Selector (Summer or Snowy Winter in Story Mode!) */}
@@ -378,18 +391,24 @@ export function CharacterCreator({ mode, onBack, onConfirm }: CharacterCreatorPr
         <div className="mt-6 flex items-center justify-end gap-3 border-t border-[#8a755e]/20 pt-4">
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              const cleanName = appearance.name.trim();
+              if (!cleanName) {
+                setNameError('Please type your own farmer name first.');
+                document.getElementById('farmer-name')?.focus();
+                return;
+              }
               onConfirm(
-                appearance,
+                { ...appearance, name: cleanName },
                 {
                   species: chosenPet.species,
-                  name: petName,
+                  name: petName.trim() || (chosenPet.species === 'cat' ? 'Miso' : 'Barnaby'),
                   coatColor: chosenPet.coatColor,
                   accentColor: chosenPet.accentColor,
                 },
                 startingSeason,
-              )
-            }
+              );
+            }}
             className="storybook-btn-primary cursor-pointer rounded-2xl px-8 py-3 text-base font-bold"
           >
             Begin Your New Life

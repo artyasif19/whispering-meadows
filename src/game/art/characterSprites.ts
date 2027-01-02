@@ -20,6 +20,7 @@ export function drawCharacterSprite(
     facing?: 'down' | 'up' | 'left' | 'right';
     holdingTorch?: boolean;
     isKid?: boolean;
+    swing?: number;
   },
 ): HTMLCanvasElement {
   const [c, ctx] = makeCanvas(68, 84);
@@ -27,6 +28,7 @@ export function drawCharacterSprite(
   const legSwing = Math.sin(opts.walkPhase ?? 0) * 5;
   const facing = opts.facing ?? 'down';
   const scale = opts.isKid ? 0.82 : 1.0;
+  const swingOff = (opts.swing ?? 0) * 10;
 
   // Foot anchor is at (34, 74)
   ctx.fillStyle = 'rgba(45,33,27,0.22)';
@@ -92,12 +94,12 @@ export function drawCharacterSprite(
     }
   }
 
-  // Arms
+  // Arms (animated walk + tool swing)
   const armSwing = -legSwing * 0.45;
   ctx.fillStyle = appearance.shirtColor;
   ctx.beginPath();
   ctx.ellipse(18, 50 + armSwing, 4.5, 7.5, 0.25, 0, Math.PI * 2);
-  ctx.ellipse(50, 50 - armSwing, 4.5, 7.5, -0.25, 0, Math.PI * 2);
+  ctx.ellipse(50, 50 - armSwing - swingOff, 4.5, 7.5, -0.25 - (opts.swing ?? 0) * 0.6, 0, Math.PI * 2);
   ctx.fill();
   strokeSketch(ctx, SKETCH_INK, 1.7, false);
 
@@ -119,32 +121,38 @@ export function drawCharacterSprite(
     ctx.fill();
   }
 
-  // Back hair
+  // Back hair or full rear hair crown when facing up!
   ctx.fillStyle = appearance.hairColor;
-  if (appearance.hairStyle === 'wavy' || appearance.hairStyle === 'braid' || appearance.hairStyle === 'bob') {
-    traceWobblyEllipse(ctx, 18, 32, 5.5, 11, 0.12, 22, 10);
+  if (facing === 'up') {
+    traceWobblyEllipse(ctx, 34, 29, 18.2, 16.5, 0.05, 19, 16);
     ctx.fill();
-    strokeSketch(ctx, SKETCH_INK, 1.7, false);
-    traceWobblyEllipse(ctx, 50, 32, 5.5, 11, 0.12, 23, 10);
+    strokeSketch(ctx, SKETCH_INK, 2.0, false);
+  } else {
+    if (appearance.hairStyle === 'wavy' || appearance.hairStyle === 'braid' || appearance.hairStyle === 'bob') {
+      traceWobblyEllipse(ctx, 18, 32, 5.5, 11, 0.12, 22, 10);
+      ctx.fill();
+      strokeSketch(ctx, SKETCH_INK, 1.7, false);
+      traceWobblyEllipse(ctx, 50, 32, 5.5, 11, 0.12, 23, 10);
+      ctx.fill();
+      strokeSketch(ctx, SKETCH_INK, 1.7, false);
+    }
+
+    // Head
+    ctx.fillStyle = appearance.skinTone;
+    traceWobblyEllipse(ctx, 34, 27, 17, 15.5, 0.04, 15, 16);
     ctx.fill();
-    strokeSketch(ctx, SKETCH_INK, 1.7, false);
+    strokeSketch(ctx, SKETCH_INK, 2.1, true);
+
+    // Hair crown
+    ctx.fillStyle = appearance.hairColor;
+    ctx.beginPath();
+    ctx.arc(34, 22.5, 17.2, Math.PI * 0.98, Math.PI * 2.02, false);
+    ctx.quadraticCurveTo(40, 17, 34, 20.5);
+    ctx.quadraticCurveTo(27, 17, 17, 22.5);
+    ctx.closePath();
+    ctx.fill();
+    strokeSketch(ctx, SKETCH_INK, 2.0, false);
   }
-
-  // Head
-  ctx.fillStyle = appearance.skinTone;
-  traceWobblyEllipse(ctx, 34, 27, 17, 15.5, 0.04, 15, 16);
-  ctx.fill();
-  strokeSketch(ctx, SKETCH_INK, 2.1, true);
-
-  // Hair crown
-  ctx.fillStyle = appearance.hairColor;
-  ctx.beginPath();
-  ctx.arc(34, 22.5, 17.2, Math.PI * 0.98, Math.PI * 2.02, false);
-  ctx.quadraticCurveTo(40, 17, 34, 20.5);
-  ctx.quadraticCurveTo(27, 17, 17, 22.5);
-  ctx.closePath();
-  ctx.fill();
-  strokeSketch(ctx, SKETCH_INK, 2.0, false);
 
   if (facing !== 'up') {
     const eo = facing === 'left' ? -3.5 : facing === 'right' ? 3.5 : 0;

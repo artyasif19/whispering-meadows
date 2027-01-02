@@ -1,5 +1,12 @@
 export type GameScreen = 'title' | 'creator' | 'intro' | 'playing' | 'paused';
-export type LocationMode = 'world' | 'house';
+export type LocationMode =
+  | 'world'
+  | 'farmhouse'
+  | 'general_store'
+  | 'bakery'
+  | 'carpenter'
+  | 'blacksmith'
+  | 'mae_cottage';
 
 // Two core seasons requested: Summer and Snowy Winter
 export type Season = 'Summer' | 'Winter';
@@ -38,6 +45,8 @@ export type ZoneId =
 export type ActiveMenu =
   | null
   | 'inventory'
+  | 'chest'
+  | 'kitchen'
   | 'map'
   | 'profile'
   | 'wardrobe'
@@ -480,6 +489,7 @@ export interface GameState {
   selectedSeedId: string;
   hotbarTools: ToolId[];
   inventory: InventorySlot[];
+  storageChest: InventorySlot[];
   shippingBox: InventorySlot[];
   plots: Record<string, FarmPlot>;
   trees: TreeNode[];

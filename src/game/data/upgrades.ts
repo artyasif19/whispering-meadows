@@ -94,6 +94,67 @@ export interface GrinderRecipe {
   outputQty: number;
 }
 
+export interface CookingRecipe {
+  id: string;
+  itemId: string;
+  name: string;
+  description: string;
+  ingredients: { itemId: string; quantity: number }[];
+}
+
+export const COOKING_RECIPES: CookingRecipe[] = [
+  {
+    id: 'cook_carrot_soup',
+    itemId: 'carrot_soup',
+    name: 'Sunlit Carrot Soup',
+    description: 'Simmer crisp carrots and thyme into a comforting golden soup (+80 Energy).',
+    ingredients: [
+      { itemId: 'carrot', quantity: 2 },
+      { itemId: 'milk', quantity: 1 },
+    ],
+  },
+  {
+    id: 'cook_berry_tart',
+    itemId: 'berry_tart',
+    name: 'Berry Hearth Tart',
+    description: 'Sweet tart bursting with hedgerow berries and fresh farm eggs (+75 Energy).',
+    ingredients: [
+      { itemId: 'wild_berry', quantity: 2 },
+      { itemId: 'egg', quantity: 1 },
+    ],
+  },
+  {
+    id: 'cook_sunflower_salad',
+    itemId: 'sunflower_salad',
+    name: 'Meadow Blossom Salad',
+    description: 'Crisp summer dish tossed with wild flowers and harvest sunflower (+90 Energy).',
+    ingredients: [
+      { itemId: 'sunflower', quantity: 1 },
+      { itemId: 'wild_flower', quantity: 1 },
+    ],
+  },
+  {
+    id: 'cook_cocoa',
+    itemId: 'cocoa_mug',
+    name: 'Spiced Winter Cocoa',
+    description: 'Rich hot cocoa spiced with orchard apple & fresh milk (+85 Energy).',
+    ingredients: [
+      { itemId: 'milk', quantity: 1 },
+      { itemId: 'wild_berry', quantity: 1 },
+    ],
+  },
+  {
+    id: 'cook_baked_fish',
+    itemId: 'baked_fish',
+    name: 'Herb-Baked River Fish',
+    description: 'Oven-baked catch seasoned with fragrant mountain thyme (+95 Energy).',
+    ingredients: [
+      { itemId: 'fish_lotus_guppy', quantity: 1 },
+      { itemId: 'herb', quantity: 1 },
+    ],
+  },
+];
+
 export const GRINDER_RECIPES: GrinderRecipe[] = [
   {
     id: 'grind_stone',

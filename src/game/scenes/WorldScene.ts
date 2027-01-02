@@ -53,7 +53,8 @@ export interface WorldCallbacks {
   getState: () => GameState;
   onMovePlayer: (tx: number, ty: number, facing: 'down' | 'up' | 'left' | 'right', inside?: boolean) => void;
   onUseTool: (targetTx: number, targetTy: number) => void;
-  onInteract: (targetTx: number, targetTy: number) => void;
+  onInteract: (targetTx: number, targetTy: number, indoorTx?: number, indoorTy?: number) => void;
+  onCanvasClick: (tx: number, ty: number, worldTx: number, worldTy: number, isRightClick: boolean) => void;
   onPetInteract: () => void;
   onExitHouse: () => void;
   onPromptChange: (promptText: string | null, promptKey: string | null) => void;
@@ -184,7 +185,12 @@ export class WorldScene extends Phaser.Scene {
   // House interior stage objects
   private houseRoomImage?: Phaser.GameObjects.Image;
   private houseFurnitureSprites: Map<string, Phaser.GameObjects.Image> = new Map();
+  private indoorNpcSprite?: Phaser.GameObjects.Image;
+  private indoorNpcLabel?: Phaser.GameObjects.Text;
   private lastInteriorKey = '';
+  private hoverWorldX = -1;
+  private hoverWorldY = -1;
+  private hasMouseHover = false;
 
   // Entities sorted directly on Scene display list
   private playerSprite!: Phaser.GameObjects.Image;
@@ -269,22 +275,37 @@ export class WorldScene extends Phaser.Scene {
       const oldPrefix = this.playerTexKeyPrefix;
       this.playerTexVersion += 1;
       const nextPrefix = `p_v${this.playerTexVersion}`;
-      for (let f = 0; f < 4; f++) {
-        const phase = f === 0 ? 0 : (f / 4) * Math.PI * 2;
-        const canvas = drawCharacterSprite(appearance, {
-          walkPhase: phase,
-          facing: 'down',
+      const dirs: ('down' | 'up' | 'right')[] = ['down', 'up', 'right'];
+      for (const dir of dirs) {
+        const keyDir = dir === 'right' ? 'side' : dir;
+        for (let f = 0; f < 4; f++) {
+          const phase = f === 0 ? 0 : (f / 4) * Math.PI * 2;
+          const canvas = drawCharacterSprite(appearance, {
+            walkPhase: phase,
+            facing: dir,
+            holdingTorch,
+          });
+          this.ensureCanvasTexture(`${nextPrefix}_${keyDir}_f${f}`, canvas, true);
+        }
+        const swingCanvas = drawCharacterSprite(appearance, {
+          walkPhase: 0,
+          facing: dir,
           holdingTorch,
+          swing: 1,
         });
-        this.ensureCanvasTexture(`${nextPrefix}_f${f}`, canvas, true);
+        this.ensureCanvasTexture(`${nextPrefix}_${keyDir}_sw`, swingCanvas, true);
       }
       this.playerTexKeyPrefix = nextPrefix;
       this.lastAppearanceSig = sig;
       this.lastHoldingTorch = holdingTorch;
       if (oldPrefix !== 'p_v0') {
-        for (let f = 0; f < 4; f++) {
-          const k = `${oldPrefix}_f${f}`;
-          if (this.textures.exists(k)) this.textures.remove(k);
+        for (const keyDir of ['down', 'up', 'side']) {
+          for (let f = 0; f < 4; f++) {
+            const k = `${oldPrefix}_${keyDir}_f${f}`;
+            if (this.textures.exists(k)) this.textures.remove(k);
+          }
+          const sk = `${oldPrefix}_${keyDir}_sw`;
+          if (this.textures.exists(sk)) this.textures.remove(sk);
         }
       }
     }
@@ -348,7 +369,7 @@ export class WorldScene extends Phaser.Scene {
     const activeTool = state.hotbarTools[state.selectedHotbarIndex] ?? 'hand';
     this.ensurePlayerFrames(state.appearance, activeTool === 'torch');
     this.playerSprite = this.add
-      .image(this.playerWorldX, this.playerWorldY, `${this.playerTexKeyPrefix}_f0`)
+      .image(this.playerWorldX, this.playerWorldY, `${this.playerTexKeyPrefix}_down_f0`)
       .setOrigin(0.5, 74 / 84)
       .setDepth(this.playerWorldY);
 
@@ -397,6 +418,48 @@ export class WorldScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanupInputListeners());
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanupInputListeners());
 
+    // Stardew Valley Left & Right Mouse Click controls directly on world/interior canvas
+    this.input.mouse?.disableContextMenu();
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      this.hoverWorldX = wp.x;
+      this.hoverWorldY = wp.y;
+      this.hasMouseHover = true;
+    });
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      const s = this.callbacks.getState();
+      if (s.screen !== 'playing' || this.inputBlocked) return;
+      if (pointer.event && pointer.event.target !== this.game.canvas) return;
+      const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      const isRight = pointer.rightButtonDown();
+
+      if (s.location !== 'world') {
+        const clickHx = wp.x / TILE_SIZE;
+        const clickHy = (wp.y - HOUSE_STAGE_Y) / TILE_SIZE;
+        const px = this.houseLocalX / TILE_SIZE;
+        const py = this.houseLocalY / TILE_SIZE;
+        if (Math.hypot(clickHx - px, clickHy - py) <= 3.2) {
+          this.callbacks.onInteract(Math.floor(clickHx), Math.floor(clickHy), clickHx, clickHy);
+        }
+        return;
+      }
+
+      const clickWorldTx = wp.x / TILE_SIZE;
+      const clickWorldTy = wp.y / TILE_SIZE;
+      const px = this.playerWorldX / TILE_SIZE;
+      const py = this.playerWorldY / TILE_SIZE;
+      const dx = clickWorldTx - px;
+      const dy = clickWorldTy - py;
+      if (Math.abs(dx) > Math.abs(dy)) this.facing = dx < 0 ? 'left' : 'right';
+      else this.facing = dy < 0 ? 'up' : 'down';
+
+      if (Math.hypot(dx, dy) <= 2.9) {
+        const ctx = Math.floor(clickWorldTx);
+        const cty = Math.floor(clickWorldTy);
+        this.callbacks.onCanvasClick(ctx, cty, clickWorldTx, clickWorldTy, isRight);
+      }
+    });
+
     this.syncDynamicWorld(state, true);
     this.cameras.main.setVisible(
       state.screen !== 'title' && state.screen !== 'creator' && state.screen !== 'intro',
@@ -432,7 +495,7 @@ export class WorldScene extends Phaser.Scene {
 
   private getOptimalZoom(): number {
     const w = this.scale.width || 1280;
-    const isHouse = this.currentLocation === 'house';
+    const isHouse = this.currentLocation !== 'world';
     if (isHouse) {
       return w < 700 ? 0.88 : 1.12;
     }
@@ -811,7 +874,9 @@ export class WorldScene extends Phaser.Scene {
   private syncHouseStage(state: GameState, force = false) {
     const u = state.upgrades;
     const night = isNightHour(state.time.hour);
-    const key = `${u.wallpaper}|${u.flooring}|${night ? 1 : 0}|${state.time.season}`;
+    const activeLoc: Exclude<LocationMode, 'world'> =
+      state.location === 'world' ? 'farmhouse' : state.location;
+    const key = `${activeLoc}|${u.wallpaper}|${u.flooring}|${night ? 1 : 0}|${state.time.season}`;
     if (force || key !== this.lastInteriorKey) {
       this.lastInteriorKey = key;
       const texKey = `house_room_${key}`;
@@ -820,6 +885,7 @@ export class WorldScene extends Phaser.Scene {
         u.flooring,
         night,
         state.time.season === 'Winter',
+        activeLoc,
       );
       this.ensureCanvasTexture(texKey, canvas);
       if (this.houseRoomImage) {
@@ -832,36 +898,80 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    const activeFurnIds = new Set(u.houseItems.map((it) => it.id));
+    const showFarmFurniture = activeLoc === 'farmhouse';
+    const activeFurnIds = new Set(showFarmFurniture ? u.houseItems.map((it) => it.id) : []);
     for (const [id, sprite] of this.houseFurnitureSprites) {
       if (!activeFurnIds.has(id)) {
         sprite.destroy();
         this.houseFurnitureSprites.delete(id);
       }
     }
-    for (const it of u.houseItems) {
-      const fTex = this.ensureCanvasTexture(`furn_${it.kind}`, drawFurnitureSprite(it.kind));
-      const fx = it.x * TILE_SIZE;
-      const fy = HOUSE_STAGE_Y + it.y * TILE_SIZE;
-      const rotRad = (it.rotation * Math.PI) / 180;
-      const depth = it.kind === 'rug' ? HOUSE_STAGE_Y + 5 : fy;
-      let sprite = this.houseFurnitureSprites.get(it.id);
-      if (!sprite) {
-        sprite = this.add.image(fx, fy, fTex).setOrigin(0.5, 62 / 72);
-        this.houseFurnitureSprites.set(it.id, sprite);
-      } else {
-        sprite.setPosition(fx, fy);
+    if (showFarmFurniture) {
+      for (const it of u.houseItems) {
+        const fTex = this.ensureCanvasTexture(`furn_${it.kind}`, drawFurnitureSprite(it.kind));
+        const fx = it.x * TILE_SIZE;
+        const fy = HOUSE_STAGE_Y + it.y * TILE_SIZE;
+        const depth = it.kind === 'rug' ? HOUSE_STAGE_Y + 5 : fy;
+        let sprite = this.houseFurnitureSprites.get(it.id);
+        if (!sprite) {
+          sprite = this.add.image(fx, fy, fTex).setOrigin(0.5, 62 / 72);
+          this.houseFurnitureSprites.set(it.id, sprite);
+        } else {
+          sprite.setPosition(fx, fy);
+        }
+        sprite.setAngle(it.rotation === 180 ? 0 : it.rotation === 90 ? 6 : it.rotation === 270 ? -6 : 0);
+        sprite.setFlipX(it.rotation === 180);
+        sprite.setDepth(depth);
       }
-      sprite.setAngle(it.rotation === 180 ? 0 : it.rotation === 90 ? 6 : it.rotation === 270 ? -6 : 0);
-      sprite.setFlipX(it.rotation === 180);
-      sprite.setDepth(depth);
-      void rotRad;
+    }
+
+    // Shopkeeper / Cottage NPC standing behind counter when inside village building
+    const indoorNpcId =
+      activeLoc === 'general_store'
+        ? 'mira'
+        : activeLoc === 'bakery'
+          ? 'mabel'
+          : activeLoc === 'carpenter'
+            ? 'theo'
+            : activeLoc === 'blacksmith'
+              ? 'bram'
+              : activeLoc === 'mae_cottage'
+                ? 'mae'
+                : null;
+    if (indoorNpcId && this.textures.exists(`npc_${indoorNpcId}`)) {
+      const nx = 8.0 * TILE_SIZE;
+      const ny = HOUSE_STAGE_Y + (activeLoc === 'mae_cottage' ? 4.4 : 3.2) * TILE_SIZE;
+      const npcDef = NPCS.find((n) => n.id === indoorNpcId);
+      if (!this.indoorNpcSprite) {
+        this.indoorNpcSprite = this.add.image(nx, ny, `npc_${indoorNpcId}`).setOrigin(0.5, 74 / 84);
+      } else {
+        this.indoorNpcSprite.setTexture(`npc_${indoorNpcId}`).setPosition(nx, ny);
+      }
+      this.indoorNpcSprite.setVisible(true).setDepth(ny);
+      if (!this.indoorNpcLabel) {
+        this.indoorNpcLabel = this.add
+          .text(nx, ny - 64, npcDef?.name ?? '', {
+            fontSize: '11px',
+            fontFamily: 'Plus Jakarta Sans, sans-serif',
+            fontStyle: 'bold',
+            color: '#2e221b',
+            backgroundColor: 'rgba(255,248,232,0.9)',
+            padding: { x: 5, y: 2 },
+          })
+          .setOrigin(0.5, 1)
+          .setDepth(ny + 8000);
+      } else {
+        this.indoorNpcLabel.setText(npcDef?.name ?? '').setPosition(nx, ny - 64).setVisible(true);
+      }
+    } else {
+      this.indoorNpcSprite?.setVisible(false);
+      this.indoorNpcLabel?.setVisible(false);
     }
   }
 
   private applyLocationCamera(location: LocationMode, season: Season, snap = false) {
     this.currentLocation = location;
-    const isHouse = location === 'house';
+    const isHouse = location !== 'world';
     const pal = getSeasonPalette(season);
 
     if (isHouse) {
@@ -918,9 +1028,9 @@ export class WorldScene extends Phaser.Scene {
     }
 
     if (state.location !== this.currentLocation) {
-      if (state.location === 'house') {
+      if (state.location !== 'world') {
         this.houseLocalX = (state.player.houseX || 8.0) * TILE_SIZE;
-        this.houseLocalY = (state.player.houseY || 9.2) * TILE_SIZE;
+        this.houseLocalY = (state.player.houseY || 10.2) * TILE_SIZE;
       } else {
         this.playerWorldX = state.player.x * TILE_SIZE;
         this.playerWorldY = state.player.y * TILE_SIZE;
@@ -929,7 +1039,7 @@ export class WorldScene extends Phaser.Scene {
       }
       this.syncHouseStage(state, true);
       this.applyLocationCamera(state.location, state.time.season, true);
-    } else if (state.location === 'house') {
+    } else if (state.location !== 'world') {
       this.syncHouseStage(state, force);
     }
 
@@ -1177,7 +1287,7 @@ export class WorldScene extends Phaser.Scene {
 
   triggerBurst(tx: number, ty: number, colorHex: string, count = 12) {
     const ox = tx * TILE_SIZE + TILE_SIZE * 0.5;
-    const oy = (this.currentLocation === 'house' ? HOUSE_STAGE_Y : 0) + ty * TILE_SIZE + TILE_SIZE * 0.35;
+    const oy = (this.currentLocation !== 'world' ? HOUSE_STAGE_Y : 0) + ty * TILE_SIZE + TILE_SIZE * 0.35;
     const color = parseInt(colorHex.replace('#', ''), 16) || 0xf5cc64;
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
@@ -1274,12 +1384,22 @@ export class WorldScene extends Phaser.Scene {
     const maxY = (HOUSE_ROWS - 0.55) * TILE_SIZE;
     if (hx < minX || hx > maxX || hy < minY || hy > maxY) return false;
 
-    for (const it of state.upgrades.houseItems) {
-      if (it.kind === 'rug') continue;
-      const fx = it.x * TILE_SIZE;
-      const fy = it.y * TILE_SIZE - 4;
-      const rad = it.kind === 'bed' || it.kind === 'sofa' || it.kind === 'table' || it.kind === 'wardrobe' || it.kind === 'bookshelf' ? 24 : 16;
-      if (Math.hypot(hx - fx, hy - fy) < rad) return false;
+    if (state.location === 'farmhouse') {
+      // Built-in Kitchen counter + Oak Storage Chest
+      if (this.circleIntersectsRect(hx, hy, 10, 212, 96, 304, 152)) return false;
+      if (this.circleIntersectsRect(hx, hy, 10, 620, 224, 672, 268)) return false;
+      for (const it of state.upgrades.houseItems) {
+        if (it.kind === 'rug') continue;
+        const fx = it.x * TILE_SIZE;
+        const fy = it.y * TILE_SIZE - 4;
+        const rad = it.kind === 'bed' || it.kind === 'sofa' || it.kind === 'table' || it.kind === 'wardrobe' || it.kind === 'bookshelf' ? 24 : 16;
+        if (Math.hypot(hx - fx, hy - fy) < rad) return false;
+      }
+    } else if (state.location !== 'mae_cottage') {
+      // Shop counter collider (players stand nicely in front of counter!)
+      if (this.circleIntersectsRect(hx, hy, 10, 238, 174, 530, 234)) return false;
+    } else {
+      if (this.circleIntersectsRect(hx, hy, 10, 218, 148, 334, 222)) return false;
     }
     return true;
   }
@@ -1339,14 +1459,14 @@ export class WorldScene extends Phaser.Scene {
       const stepX = mx * speed * dt;
       const stepY = my * speed * dt;
 
-      if (state.location === 'house') {
+      if (state.location !== 'world') {
         if (this.canOccupyHousePixel(this.houseLocalX + stepX, this.houseLocalY, state)) {
           this.houseLocalX += stepX;
         }
         if (this.canOccupyHousePixel(this.houseLocalX, this.houseLocalY + stepY, state)) {
           this.houseLocalY += stepY;
         }
-        // Walk onto the exit doormat & keep pressing south -> exit cottage seamlessly!
+        // Walk onto the exit doormat & keep pressing south -> exit interior seamlessly!
         const hxTile = this.houseLocalX / TILE_SIZE;
         const hyTile = this.houseLocalY / TILE_SIZE;
         if (my > 0.45 && hxTile >= 6.8 && hxTile <= 9.2 && hyTile >= 11.15 && this.exitCooldown <= 0) {
@@ -1374,9 +1494,13 @@ export class WorldScene extends Phaser.Scene {
     const activeTool = state.hotbarTools[state.selectedHotbarIndex] ?? 'hand';
     this.ensurePlayerFrames(state.appearance, activeTool === 'torch');
     const walkFrameIdx = len > 0.05 ? Math.floor(this.walkDist / 26) % 4 : 0;
-    const desiredTex = `${this.playerTexKeyPrefix}_f${walkFrameIdx}`;
+    const keyDir = this.facing === 'up' || this.facing === 'down' ? this.facing : 'side';
+    const desiredTex =
+      this.toolSwingTimer > 0
+        ? `${this.playerTexKeyPrefix}_${keyDir}_sw`
+        : `${this.playerTexKeyPrefix}_${keyDir}_f${walkFrameIdx}`;
 
-    if (state.location === 'house') {
+    if (state.location !== 'world') {
       const pyAbs = HOUSE_STAGE_Y + this.houseLocalY;
       this.playerSprite
         .setTexture(desiredTex)
@@ -1430,13 +1554,18 @@ export class WorldScene extends Phaser.Scene {
           : this.facing === 'up'
             ? [0, -1]
             : [0, 1];
-    const currTx = Math.floor((state.location === 'house' ? this.houseLocalX : this.playerWorldX) / TILE_SIZE);
-    const currTy = Math.floor((state.location === 'house' ? this.houseLocalY : this.playerWorldY) / TILE_SIZE);
+    const currTx = Math.floor((state.location !== 'world' ? this.houseLocalX : this.playerWorldX) / TILE_SIZE);
+    const currTy = Math.floor((state.location !== 'world' ? this.houseLocalY : this.playerWorldY) / TILE_SIZE);
     const targetTx = currTx + facingOffset[0];
     const targetTy = currTy + facingOffset[1];
 
     if (this.consumeJustPressed(kb.interact)) {
-      this.callbacks.onInteract(targetTx, targetTy);
+      this.callbacks.onInteract(
+        targetTx,
+        targetTy,
+        state.location !== 'world' ? this.houseLocalX / TILE_SIZE : undefined,
+        state.location !== 'world' ? this.houseLocalY / TILE_SIZE : undefined,
+      );
     }
     if (this.consumeJustPressed(kb.pet)) {
       this.callbacks.onPetInteract();
@@ -1463,7 +1592,7 @@ export class WorldScene extends Phaser.Scene {
     this.syncTimer += dt;
     if (this.syncTimer >= 0.14) {
       this.syncTimer = 0;
-      if (state.location === 'house') {
+      if (state.location !== 'world') {
         this.callbacks.onMovePlayer(
           Number((this.houseLocalX / TILE_SIZE).toFixed(2)),
           Number((this.houseLocalY / TILE_SIZE).toFixed(2)),
@@ -1710,12 +1839,47 @@ export class WorldScene extends Phaser.Scene {
 
   private updateTargetSelectorHighlight(state: GameState) {
     this.selectorGraphics.clear();
+    if (state.location !== 'world') return;
+
+    const px = this.playerWorldX / TILE_SIZE;
+    const py = this.playerWorldY / TILE_SIZE;
+
+    // Show subtle warm porch step mats beneath all enterable building doors
+    for (const b of this.layout.buildings) {
+      if (b.enterLocation && b.doorX && b.doorY) {
+        this.selectorGraphics.fillStyle(0xf2cc65, 0.28);
+        this.selectorGraphics.fillRoundedRect((b.doorX - 0.55) * TILE_SIZE, (b.doorY - 0.45) * TILE_SIZE, TILE_SIZE * 1.1, TILE_SIZE * 0.55, 6);
+        this.selectorGraphics.lineStyle(1.4, 0x342720, 0.45);
+        this.selectorGraphics.strokeRoundedRect((b.doorX - 0.55) * TILE_SIZE, (b.doorY - 0.45) * TILE_SIZE, TILE_SIZE * 1.1, TILE_SIZE * 0.55, 6);
+      }
+    }
+
     if (this.toolSwingTimer <= 0) {
-      const f = this.facing;
-      const tx = Math.floor(this.playerWorldX / TILE_SIZE) + (f === 'left' ? -1 : f === 'right' ? 1 : 0);
-      const ty = Math.floor(this.playerWorldY / TILE_SIZE) + (f === 'up' ? -1 : f === 'down' ? 1 : 0);
-      if (state.plots[`${tx},${ty}`]) {
-        this.selectorGraphics.lineStyle(2.2, 0xf2be49, 0.78);
+      let tx = Math.floor(px) + (this.facing === 'left' ? -1 : this.facing === 'right' ? 1 : 0);
+      let ty = Math.floor(py) + (this.facing === 'up' ? -1 : this.facing === 'down' ? 1 : 0);
+      let inReach = true;
+
+      if (this.hasMouseHover) {
+        const mtx = Math.floor(this.hoverWorldX / TILE_SIZE);
+        const mty = Math.floor(this.hoverWorldY / TILE_SIZE);
+        if (Math.hypot(this.hoverWorldX / TILE_SIZE - px, this.hoverWorldY / TILE_SIZE - py) <= 2.9) {
+          tx = mtx;
+          ty = mty;
+          inReach = true;
+        } else {
+          inReach = false;
+        }
+      }
+
+      const activeTool = state.hotbarTools[state.selectedHotbarIndex];
+      if (
+        inReach &&
+        (state.plots[`${tx},${ty}`] ||
+          activeTool === 'hoe' ||
+          activeTool === 'seeds' ||
+          activeTool === 'watering_can')
+      ) {
+        this.selectorGraphics.lineStyle(2.4, state.plots[`${tx},${ty}`] ? 0x67bfa4 : 0xf2be49, 0.88);
         this.selectorGraphics.strokeRoundedRect(tx * TILE_SIZE + 2, ty * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4, 8);
       }
     }
@@ -1774,7 +1938,7 @@ export class WorldScene extends Phaser.Scene {
 
   private updateWeatherParticles(dt: number, state: GameState) {
     const weather = state.time.weather;
-    const isHouse = state.location === 'house';
+    const isHouse = state.location !== 'world';
     const cam = this.cameras.main;
     const viewX = cam.worldView.x;
     const viewY = cam.worldView.y;
@@ -1886,23 +2050,25 @@ export class WorldScene extends Phaser.Scene {
     const tint = getDayNightTint(state.time.hour, state.time.minute, state.time.weather);
     this.glowGraphics.clear();
 
-    if (state.location === 'house') {
+    if (state.location !== 'world') {
       this.lightingOverlay.setFillStyle(0x281e1a, isNightHour(state.time.hour) ? 0.08 : 0.02);
       const flick = Math.sin(this.animTime * 11) * 5;
-      // Fireplace glow indoors
-      const fx = HOUSE_COLS * TILE_SIZE * 0.5;
-      const fy = HOUSE_STAGE_Y + 86;
-      this.glowGraphics.fillStyle(0xffaa52, 0.24);
-      this.glowGraphics.fillCircle(fx, fy, 74 + flick);
-      this.glowGraphics.fillStyle(0xffe08a, 0.2);
-      this.glowGraphics.fillCircle(fx, fy, 42 + flick * 0.5);
-
-      for (const it of state.upgrades.houseItems) {
-        if (it.kind === 'lamp') {
-          const lx = it.x * TILE_SIZE;
-          const ly = HOUSE_STAGE_Y + it.y * TILE_SIZE - 16;
-          this.glowGraphics.fillStyle(0xffd778, 0.24);
-          this.glowGraphics.fillCircle(lx, ly, 58);
+      if (state.location === 'farmhouse' || state.location === 'mae_cottage' || state.location === 'blacksmith' || state.location === 'bakery') {
+        const fx = HOUSE_COLS * TILE_SIZE * 0.5;
+        const fy = HOUSE_STAGE_Y + 86;
+        this.glowGraphics.fillStyle(0xffaa52, 0.24);
+        this.glowGraphics.fillCircle(fx, fy, 74 + flick);
+        this.glowGraphics.fillStyle(0xffe08a, 0.2);
+        this.glowGraphics.fillCircle(fx, fy, 42 + flick * 0.5);
+      }
+      if (state.location === 'farmhouse') {
+        for (const it of state.upgrades.houseItems) {
+          if (it.kind === 'lamp') {
+            const lx = it.x * TILE_SIZE;
+            const ly = HOUSE_STAGE_Y + it.y * TILE_SIZE - 16;
+            this.glowGraphics.fillStyle(0xffd778, 0.24);
+            this.glowGraphics.fillCircle(lx, ly, 58);
+          }
         }
       }
       return;
@@ -1958,35 +2124,57 @@ export class WorldScene extends Phaser.Scene {
     let nextText: string | null = null;
     let nextKey: string | null = null;
 
-    if (state.location === 'house') {
+    if (state.location !== 'world') {
       const hx = this.houseLocalX / TILE_SIZE;
       const hy = this.houseLocalY / TILE_SIZE;
 
       if (hx >= 6.6 && hx <= 9.4 && hy >= 10.1) {
-        nextText = `Exit Farmhouse (${eKey})`;
+        nextText = `Exit to Village (${eKey})`;
         nextKey = eKey;
-      } else {
-        for (const it of state.upgrades.houseItems) {
-          if (Math.hypot(it.x - hx, it.y - hy) < 1.95) {
-            if (it.kind === 'bed') {
-              nextText = `Sleep until Morning (${eKey})`;
-              nextKey = eKey;
-              break;
-            }
-            if (it.kind === 'wardrobe') {
-              nextText = `Open Dress & Outfit Wardrobe (${eKey})`;
-              nextKey = eKey;
-              break;
-            }
-            if (it.kind === 'retro_radio') {
-              nextText = `Play 1965 Vintage Radio (${eKey})`;
-              nextKey = eKey;
-              break;
+      } else if (state.location === 'farmhouse') {
+        if (Math.hypot(5.3 - hx, 2.7 - hy) < 1.95) {
+          nextText = `Cook at Kitchen Stove (${eKey})`;
+          nextKey = eKey;
+        } else if (Math.hypot(13.4 - hx, 5.2 - hy) < 1.8) {
+          nextText = `Open Oak Storage Chest (${eKey})`;
+          nextKey = eKey;
+        } else {
+          for (const it of state.upgrades.houseItems) {
+            if (Math.hypot(it.x - hx, it.y - hy) < 1.95) {
+              if (it.kind === 'bed') {
+                nextText = `Sleep until Morning (${eKey})`;
+                nextKey = eKey;
+                break;
+              }
+              if (it.kind === 'wardrobe') {
+                nextText = `Open Dress & Outfit Wardrobe (${eKey})`;
+                nextKey = eKey;
+                break;
+              }
+              if (it.kind === 'retro_radio') {
+                nextText = `Play 1965 Vintage Radio (${eKey})`;
+                nextKey = eKey;
+                break;
+              }
             }
           }
+          if (!nextText && Math.hypot(8.0 - hx, 2.8 - hy) < 2.2) {
+            nextText = `Decorate Interior & Wallpaper (${eKey})`;
+            nextKey = eKey;
+          }
         }
-        if (!nextText && Math.hypot(8.0 - hx, 2.8 - hy) < 2.2) {
-          nextText = `Decorate Interior & Wallpaper (${eKey})`;
+      } else {
+        if (Math.hypot(8.0 - hx, 4.8 - hy) < 2.3) {
+          nextText =
+            state.location === 'general_store'
+              ? `Shop Counter · Mira (${eKey})`
+              : state.location === 'bakery'
+                ? `Bakery Counter · Mabel (${eKey})`
+                : state.location === 'carpenter'
+                  ? `Carpentry & Furniture (${eKey})`
+                  : state.location === 'blacksmith'
+                    ? `Forge & Grinder Shop (${eKey})`
+                    : `Talk to Aunt Mae (${eKey})`;
           nextKey = eKey;
         }
       }
